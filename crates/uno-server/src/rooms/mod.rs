@@ -35,6 +35,8 @@ pub enum RoomCommand {
     Leave { user_id: i64 },
     /// 連線中斷（保留座位，啟動代打與 60 秒轉 bot 計時）。
     Disconnect { user_id: i64 },
+    /// 只關閉原本的 WebSocket；同一使用者可能已經換了連線。
+    SocketClosed { user_id: i64, out: OutTx },
     /// 處理一則客戶端訊息（不含 Hello 與進房路由，由 WebSocket 層先行處理）。
     Msg { user_id: i64, msg: ClientMsg },
     /// Bot（或斷線代打）回合排程到點。

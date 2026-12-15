@@ -1,9 +1,11 @@
 import { Link } from 'react-router'
+import { useAuth } from '@/auth/useAuth'
 import { AppShell } from '@/components/layout/AppShell'
 import { useTranslation } from '@/i18n'
 
 export function HomePage() {
   const { t } = useTranslation()
+  const online = useAuth((s) => s.serverStatus === 'online')
 
   return (
     <AppShell
@@ -35,6 +37,14 @@ export function HomePage() {
                 {t('home.quickSolo')}
                 <span aria-hidden="true" className="text-xl">↗</span>
               </Link>
+              {online && import.meta.env.BASE_URL === '/' && (
+                <Link
+                  to="/lan"
+                  className="uno-quiet-action inline-flex min-h-12 items-center justify-center rounded-2xl px-4 text-sm font-semibold"
+                >
+                  {t('lan.title')}
+                </Link>
+              )}
               <div className="grid grid-cols-2 gap-3">
                 <Link
                   to="/rules"

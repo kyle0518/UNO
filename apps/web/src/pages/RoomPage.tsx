@@ -26,7 +26,9 @@ export function RoomPage() {
   const token = useAuth((s) => s.token)
   const guestLogin = useAuth((s) => s.guestLogin)
 
-  const [room, setRoom] = useState<RoomInfo | null>(() => gameSocket.room)
+  const [room, setRoom] = useState<RoomInfo | null>(() =>
+    gameSocket.room?.code === code ? gameSocket.room : null,
+  )
   const [status, setStatus] = useState<SocketStatus>(gameSocket.status)
   const [nickname, setNickname] = useState('')
   const [botKind, setBotKind] = useState<string>('heuristic')

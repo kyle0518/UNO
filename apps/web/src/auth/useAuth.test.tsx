@@ -183,3 +183,28 @@ describe('useAuth and account pages', () => {
     })
   })
 })
+
+it('preserves a newly signed-in guest if a previous session expires during bootstrap', async () => {
+  useAuth.getState().resetAuthForTest()
+  localStorage.setItem(AUTH_TOKEN_KEY, 'previous')
+  const original = globalThis.fetch
+  let respond!: (response: Response) => void
+  const delayed = new Promise<Response>((resolve) => { respond = resolve })
+  try {
+    const fetch = vi.fn()
+      .mockResolvedValueOnce(jsonResp({ version: '1', lan_urls: [], port: 8787 }))
+      .mockReturnValueOnce(delayed)
+      .mockResolvedValueOnce(jsonResp({ token: 'new', user: { id: 2, name: 'New', is_guest: true } }))
+    globalThis.fetch = fetch
+    const pending = useAuth.getState().bootstrap()
+    await waitFor(() => expect(fetch).toHaveBeenCalledTimes(2))
+    await useAuth.getState().guestLogin('New')
+    respond(jsonResp({ error: 'expired' }, 401))
+    await pending
+    expect(useAuth.getState().user?.name).toBe('New')
+    expect(localStorage.getItem(AUTH_TOKEN_KEY)).toBe('new')
+  } finally {
+    globalThis.fetch = original
+    useAuth.getState().resetAuthForTest()
+  }
+})

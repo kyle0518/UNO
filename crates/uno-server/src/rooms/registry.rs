@@ -68,14 +68,32 @@ impl RoomRegistry {
         while rooms.contains_key(&code) {
             code = generate_room_code();
         }
-        let handle = RoomHandle::spawn(RoomParams {
-            code: code.clone(),
-            host_user_id: host.id,
-            public,
-            config,
-            join_url: format!("{}/r/{}", self.join_base_url, code),
-            db: self.db.clone(),
-        });
+        let registry = Arc::downgrade(&self.rooms);
+        let handle = RoomHandle::spawn_with_cleanup(
+            RoomParams {
+                code: code.clone(),
+                host_user_id: host.id,
+                public,
+                config,
+                join_url: format!("{}/r/{}", self.join_base_url, code),
+                db: self.db.clone(),
+            },
+            move |code, tx| {
+                let Some(registry) = registry.upgrade() else {
+                    return;
+                };
+                let Ok(mut rooms) = registry.lock() else {
+                    return;
+                };
+                // 房號可能已釋放且被重用，只能移除原本的 actor。
+                if rooms
+                    .get(code)
+                    .is_some_and(|handle| handle.sender().same_channel(tx))
+                {
+                    rooms.remove(code);
+                }
+            },
+        );
         rooms.insert(code, handle.clone());
         Ok(handle)
     }

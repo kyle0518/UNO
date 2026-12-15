@@ -20,6 +20,8 @@ use super::timers::{now_epoch_ms, schedule_after};
 use super::{OutTx, RoomCommand};
 use crate::db::{matches, ratings, Db};
 
+const EMPTY_ROOM_TTL: Duration = Duration::from_secs(5 * 60);
+
 /// 建立房間所需的參數。
 pub struct RoomParams {
     pub code: String,
@@ -47,10 +49,20 @@ impl std::fmt::Debug for RoomHandle {
 
 impl RoomHandle {
     pub fn spawn(params: RoomParams) -> Self {
+        Self::spawn_with_cleanup(params, |_, _| {})
+    }
+
+    pub(super) fn spawn_with_cleanup(
+        params: RoomParams,
+        cleanup: impl FnOnce(&str, &mpsc::Sender<RoomCommand>) + Send + 'static,
+    ) -> Self {
         let (tx, rx) = mpsc::channel(256);
         let code = params.code.clone();
-        let room = Room::new(params, tx.clone());
-        tokio::spawn(room.run(rx));
+        let mut room = Room::new(params, tx.clone());
+        tokio::spawn(async move {
+            room.run(rx).await;
+            cleanup(&room.code, &room.cmd_tx);
+        });
         Self { code, tx }
     }
 
@@ -177,9 +189,25 @@ impl Room {
         }
     }
 
-    async fn run(mut self, mut rx: mpsc::Receiver<RoomCommand>) {
-        while let Some(cmd) = rx.recv().await {
-            self.handle(cmd).await;
+    async fn run(&mut self, mut rx: mpsc::Receiver<RoomCommand>) {
+        // 剛建立但未完成加入的房間也要回收。查詢列表、bot、斷線轉 bot
+        // 都不是新連線，不能把五分鐘的期限往後推。
+        let idle = tokio::time::sleep(EMPTY_ROOM_TTL);
+        tokio::pin!(idle);
+        loop {
+            let was_empty = self.clients.is_empty();
+            tokio::select! {
+                biased;
+                _ = &mut idle, if was_empty => break,
+                cmd = rx.recv() => match cmd {
+                    Some(cmd) => self.handle(cmd).await,
+                    None => break,
+                },
+            }
+            if !was_empty && self.clients.is_empty() {
+                idle.as_mut()
+                    .reset(tokio::time::Instant::now() + EMPTY_ROOM_TTL);
+            }
         }
     }
 
@@ -196,6 +224,16 @@ impl Room {
             }
             RoomCommand::Leave { user_id } => self.leave(user_id),
             RoomCommand::Disconnect { user_id } => self.disconnect(user_id),
+            RoomCommand::SocketClosed { user_id, out } => {
+                // 舊 socket 可能在重連成功後才完成關閉，不可踢掉新的連線。
+                if self
+                    .clients
+                    .get(&user_id)
+                    .is_some_and(|c| c.out.same_channel(&out))
+                {
+                    self.disconnect(user_id);
+                }
+            }
             RoomCommand::Msg { user_id, msg } => self.handle_msg(user_id, msg).await,
             RoomCommand::BotTurn { epoch, turn, seat } => self.on_bot_turn(epoch, turn, seat).await,
             RoomCommand::BotCatch {
@@ -241,6 +279,14 @@ impl Room {
                 self.disconnect_epochs.get(&user_id).copied().unwrap_or(0) + 1,
             );
         }
+        // 等待中的空房可再次加入；尚在保留期的原房主仍擁有座位。
+        if self.status == RoomStatus::Waiting
+            && !spectator
+            && !self.clients.contains_key(&self.host_user_id)
+            && self.seat_of(self.host_user_id).is_none()
+        {
+            self.host_user_id = user_id;
+        }
         self.send_room_state_to(user_id);
         if self.status == RoomStatus::Playing || self.status == RoomStatus::RoundOver {
             self.send_snapshot_to(user_id);
@@ -264,8 +310,13 @@ impl Room {
     }
 
     fn disconnect(&mut self, user_id: i64) {
+        // 斷線立即釋放傳送端，但保留真人座位 60 秒供重連。
+        self.clients.remove(&user_id);
         let Some(seat) = self.seat_of(user_id) else {
-            self.clients.remove(&user_id);
+            if user_id == self.host_user_id {
+                self.transfer_host();
+            }
+            self.broadcast_room_state();
             return;
         };
         self.seats[usize::from(seat)].connected = false;
@@ -302,7 +353,9 @@ impl Room {
         s.occupant = OccupantState::Bot("heuristic".to_string());
         s.ready = true;
         s.connected = true;
-        self.clients.remove(&user_id);
+        if user_id == self.host_user_id {
+            self.transfer_host();
+        }
         if self.status == RoomStatus::Playing && self.game.is_some() {
             if let Some(bot) = bots::create_seat_bot("heuristic", self.game_seed, seat) {
                 self.bots.insert(seat, bot);

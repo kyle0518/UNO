@@ -38,9 +38,12 @@ export const useAuth = create<AuthState>((set) => ({
 
   bootstrap: async () => {
     set({ loading: true, error: null })
+    // A guest may sign in while an earlier session is still being checked.
+    // A late 401 must never invalidate those new credentials.
+    const storedToken = getStoredToken()
     try {
       const info = await apiClient.serverInfo()
-      const storedToken = getStoredToken()
+      if (getStoredToken() !== storedToken) return
       if (!storedToken) {
         set({
           serverStatus: 'online',
@@ -55,6 +58,7 @@ export const useAuth = create<AuthState>((set) => ({
 
       try {
         const me = await apiClient.me()
+        if (getStoredToken() !== storedToken) return
         set({
           serverStatus: 'online',
           serverInfo: info,
@@ -64,6 +68,7 @@ export const useAuth = create<AuthState>((set) => ({
           loading: false,
         })
       } catch (err) {
+        if (getStoredToken() !== storedToken) return
         if (err instanceof ApiError && err.status === 401) {
           setStoredToken(null)
           set({
@@ -79,6 +84,7 @@ export const useAuth = create<AuthState>((set) => ({
         throw err
       }
     } catch {
+      if (getStoredToken() !== storedToken) return
       set({
         serverStatus: 'offline',
         serverInfo: null,

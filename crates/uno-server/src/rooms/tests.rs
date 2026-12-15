@@ -376,10 +376,13 @@ async fn rooms_disconnect_takeover_by_bot() {
     assert!(alice_turn, "should reach Alice turn");
     // Alice 斷線：代打應在 1 秒（虛擬）後替她出牌，回合推進到別人。
     handle.disconnect(1).await.expect("disconnect");
+    handle.room_info().await.expect("processed disconnect");
+    assert!(rx1.is_closed(), "the old socket sender must be released");
     let mut advanced = false;
     for _ in 0..50 {
         tokio::time::advance(Duration::from_millis(1100)).await;
-        for msg in drain(&mut rx1) {
+        // 已斷線的 Alice 不會收到廣播；由仍在線的 Bob 確認代打。
+        for msg in drain(&mut rx2) {
             if let ServerMsg::GameEvents { view, .. } = msg {
                 if view.decision_player != Some(0) {
                     advanced = true;
@@ -391,4 +394,115 @@ async fn rooms_disconnect_takeover_by_bot() {
         }
     }
     assert!(advanced, "takeover bot should act for disconnected Alice");
+}
+
+async fn advance_seconds(seconds: u64) {
+    tokio::time::advance(Duration::from_secs(seconds)).await;
+    tokio::task::yield_now().await;
+}
+
+#[tokio::test(start_paused = true)]
+async fn rooms_never_joined_are_removed_even_when_listed() {
+    let registry = test_registry();
+    let room = registry
+        .create_room(user(1, "Alice"), "classic", None, true)
+        .expect("room");
+    assert_eq!(registry.list_public().await.len(), 1);
+    advance_seconds(299).await;
+    assert_eq!(registry.list_public().await.len(), 1);
+    advance_seconds(1).await;
+    assert!(
+        room.room_info().await.is_none(),
+        "actor must stop even with an external handle"
+    );
+    assert!(registry.get(room.code()).is_none());
+    assert!(registry.is_empty());
+}
+
+#[tokio::test(start_paused = true)]
+async fn rooms_spectator_keeps_room_alive_and_rejoin_resets_idle_period() {
+    let registry = test_registry();
+    let room = registry
+        .create_room(user(1, "Alice"), "classic", None, true)
+        .expect("room");
+    let (alice, _rx) = mpsc::unbounded_channel();
+    let (bob, _rx2) = mpsc::unbounded_channel();
+    room.join(user(1, "Alice"), false, alice)
+        .await
+        .expect("join");
+    room.join(user(2, "Bob"), true, bob)
+        .await
+        .expect("spectator");
+    room.leave(1).await.expect("leave");
+    room.room_info().await.expect("processed leave");
+    advance_seconds(600).await;
+    assert_eq!(
+        room.room_info()
+            .await
+            .expect("still active")
+            .spectators
+            .len(),
+        1
+    );
+    room.disconnect(2).await.expect("disconnect");
+    room.room_info().await.expect("empty");
+    advance_seconds(299).await;
+    let (cara, _rx3) = mpsc::unbounded_channel();
+    room.join(user(3, "Cara"), false, cara)
+        .await
+        .expect("rejoin");
+    advance_seconds(2).await;
+    assert_eq!(room.room_info().await.expect("new host").host_user_id, 3);
+    room.leave(3).await.expect("leave");
+    room.room_info().await.expect("empty again");
+    advance_seconds(299).await;
+    assert!(room.room_info().await.is_some());
+    advance_seconds(1).await;
+    assert!(room.room_info().await.is_none());
+    assert!(registry.is_empty());
+}
+
+#[tokio::test(start_paused = true)]
+async fn rooms_replaced_socket_and_bot_takeover_do_not_extend_empty_room_deadline() {
+    let registry = test_registry();
+    let room = registry
+        .create_room(user(1, "Alice"), "classic", None, false)
+        .expect("room");
+    let (old, _rx) = mpsc::unbounded_channel();
+    let (new, _rx2) = mpsc::unbounded_channel();
+    room.join(user(1, "Alice"), false, old.clone())
+        .await
+        .expect("join");
+    room.handle_msg(1, ClientMsg::TakeSeat { seat: 0 })
+        .await
+        .expect("seat");
+    room.join(user(1, "Alice"), false, new.clone())
+        .await
+        .expect("replace");
+    room.send(super::RoomCommand::SocketClosed {
+        user_id: 1,
+        out: old,
+    })
+    .await
+    .expect("old closed");
+    advance_seconds(301).await;
+    assert!(room.room_info().await.expect("replacement active").seats[0].connected);
+
+    room.send(super::RoomCommand::SocketClosed {
+        user_id: 1,
+        out: new,
+    })
+    .await
+    .expect("socket closed");
+    assert!(!room.room_info().await.expect("disconnected").seats[0].connected);
+    advance_seconds(60).await;
+    assert!(matches!(
+        room.room_info().await.expect("bot").seats[0].occupant,
+        uno_protocol::Occupant::Bot { .. }
+    ));
+    advance_seconds(239).await;
+    assert!(room.room_info().await.is_some());
+    advance_seconds(1).await;
+    assert!(room.room_info().await.is_none());
+    assert!(registry.is_empty());
 }

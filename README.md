@@ -5,26 +5,72 @@
 ![遊戲桌（桌機）](docs/screenshots/game-desktop-1280x800.png)
 ![遊戲桌（手機）](docs/screenshots/game-iphone13.png)
 
-## 快速開始
+## 選擇玩法
+
+| 想做什麼 | 入口 | 需要伺服器？ |
+| --- | --- | --- |
+| 一個人試玩 | [線上單機版](https://kyle0518.github.io/UNO/) → **快速 vs AI** | 不需要 |
+| 與朋友同桌 | 自架版首頁 → **區網多人** → 建立房間、選公開房或輸入代碼 | 同一個 `uno-server` |
+| 查排行榜、參加每日挑戰 | 自架版 → **區網多人**；登入後另有個人戰績 | 需要；資料不會同步到其他主機 |
+
+GitHub Pages 顯示已部署版本，不會預覽其他分支。自架版首頁偵測到伺服器才顯示多人入口；單機不必等待連線。
+
+## 從原始碼開始
+
+在專案根目錄執行。需要 Bash、Rust stable（含 rustup）、C 編譯工具鏈、Node.js 與 `package.json` 指定的 pnpm 12.16.1。以下使用 Node 24、Rust 1.100.1、wasm-pack 0.15.1 測試。已有 wasm-pack 時可略過安裝步驟。
 
 ```bash
-# 1. 安裝工具鏈與專案依賴（Rust、wasm-pack、pnpm 套件）
-./scripts/setup.sh
+rustup target add wasm32-unknown-unknown
+rustup component add rustfmt clippy
+cargo install wasm-pack --locked
+npm install --global pnpm@12.16.1
+pnpm install --frozen-lockfile
+./scripts/build-wasm.sh
+pnpm -C apps/web build
+cargo run --locked -p uno-server -- --host 127.0.0.1 --port 8787
+```
 
-# 2. 一鍵啟動伺服器（建置 WASM/型別/前端後啟動，手機掃終端 QR 加入）
-./scripts/start.sh
+打開 <http://127.0.0.1:8787/>，可以直接單機遊玩。編譯出的規則引擎在 `apps/web/src/wasm/pkg/`，網頁在 `apps/web/dist/`。另開終端機執行 `curl http://127.0.0.1:8787/api/rooms`，全新的空伺服器應回傳 `[]`。主機程式以 Ctrl+C 停止。
 
-# 3. 執行全部品質檢查（fmt、clippy、test、lint、typecheck）
+### 範例：兩個人與兩名電腦玩家
+
+1. 開兩個獨立的瀏覽器設定檔（或一般視窗和無痕視窗），避免共用登入身分。
+2. 房主從 **區網多人 → 建立房間** 輸入暱稱，保留四人公開房。建立後按「入座」。
+3. 第二位玩家在 **區網多人** 選剛才的六碼房號，輸入另一個暱稱並入座。看不到新房間時按「重新整理」。私人房不在列表中，請用「加入房間」輸入代碼，或掃描房內 QR。
+4. 房主在兩個空位各加一名電腦；兩位真人都按「準備」後，由房主開始遊戲，雙方進入遊戲桌。
+
+重新整理頁面時會用同一瀏覽器保存的身分恢復連線。已入座玩家意外斷線後有 60 秒可重連，逾時由電腦接手。所有真人（含觀戰者）都離線滿 5 分鐘後，伺服器移除該房；重新加入會取消此次倒數。房間狀態只在記憶體中，重啟主機不會恢復對局。
+
+### 給同一個 Wi-Fi 的手機加入
+
+上述 `127.0.0.1` 僅允許本機。要分享時，停止原本的程序，在**可信任的區網**使用下列指令，讓朋友以主機的區網 IP 或終端機的 QR 加入。這是 HTTP / WebSocket，未內建 TLS；不要直接轉發到公網。私人房只是隱藏列表，不是密碼保護。
+
+```bash
+./scripts/start.sh --host 0.0.0.0 --port 8787
+```
+
+也可用 `docker compose up -d --build`。Compose 採 host 網路，請先確認主機支援此模式，且允許 8787 連線。若無法加入，先確認手機與主機網路相通、沒有訪客網路隔離，並直接開啟主機的區網網址。
+
+| 伺服器選項 | 環境變數 | 預設值 | 用途 |
+| --- | --- | --- | --- |
+| `--host` | `UNO_HOST` | `0.0.0.0` | 監聽位址，僅本機使用請明確指定 `127.0.0.1` |
+| `--port` | `UNO_PORT` | `8787` | HTTP 與 WebSocket 共用 |
+| `--data-dir` | `UNO_DATA_DIR` | `data` | SQLite 帳號及戰績；勿提交或公開 |
+| `--web-dir` | `UNO_WEB_DIR` | `apps/web/dist` | 前端建置目錄 |
+| `--models-dir` | `UNO_MODELS_DIR` | `models` | 選用模型與中繼資料；內建對手不需要模型檔 |
+
+## 開發與驗證
+
+```bash
 ./scripts/check.sh
+# 瀏覽器整合測試：保持本機伺服器在 8787 執行，另外保留 4173 給 Vite
+pnpm -C apps/web exec playwright install chromium
+pnpm -C apps/web exec playwright test e2e/multiplayer.spec.ts e2e/smoke.spec.ts --project=chromium --workers=1
 ```
 
-手機使用：主機與手機連同一 Wi-Fi，執行 `./scripts/start.sh` 後掃描終端機印出的 QR Code（或房間大廳內的房間 QR）即可在手機瀏覽器加入房間，不需安裝 App；加入主畫面後可以 PWA 全螢幕遊玩。
+第一項檢查 Rust 格式、Clippy、工作區測試與前端 ESLint、型別和 Vitest。第二組透過 Chromium 驗證多人連線、重連、大廳、單機首頁和無障礙；**若沒有 8787 的伺服器，多人案例會跳過**。請用獨立測試資料目錄，例如在啟動命令後加 `--data-dir ./data/test`，避免測試訪客混入正式紀錄。
 
-Docker 啟動（區網 IP/QR 以 host 網路正確偵測，資料存 `./data`）：
-
-```bash
-docker compose up -d --build
-```
+修改規則時請同步補上 Rust 測試。若變更共用介面，執行 `./scripts/gen-types.sh` 重新產生型別，不要手改產物。介面文字請同步維護繁體中文及英文。提交修改時附上重現步驟與實際執行的測試。字型、音效來源見 [CREDITS.md](CREDITS.md)；目前沒有涵蓋整個專案的根目錄授權檔。
 
 ## 線上單機版 (GitHub Pages)
 

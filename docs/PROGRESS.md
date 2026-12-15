@@ -127,4 +127,10 @@
   - F25 PWA：manifest/離線單機（T11.1）完成；HTTPS 為選用未啟用（HTTP 模式可正常遊玩，PROGRESS T11.1 已述）。
   - F26 動畫可調速/關閉與 prefers-reduced-motion：設定與 MotionConfig（P5）完成。
   - N1 三套主題設計系統（T4.2）完成。N2 效能：實測 JS+CSS gzip 254,970 B（≤400 KB）、WASM gzip 231,261 B（≤600 KB）達標。N3 安全：伺服器權威＋事件過濾不洩漏手牌（view/filter 測試）、argon2、輸入驗證通過。N4 測試：引擎分支/property/E2E 覆蓋（check.sh＋Playwright 13 項）通過。N5 i18n zh-TW/en 同鍵測試通過。N6 無障礙：鍵盤操作、色盲符號、axe 0 嚴重違規（T11.2）通過。
-  - 已知保留事項：所有真人離開 5 分鐘刪房的清理計時未實作（T7.3 筆記）；GitHub Pages 為純單機版，連線功能需自架 uno-server。)
+  - 當時保留事項（下節已完成）：所有真人離開 5 分鐘刪房的清理計時未實作（T7.3 筆記）；GitHub Pages 為純單機版，連線功能需自架 uno-server。)
+
+## 區網大廳與房間生命週期
+
+- 自架版啟動時恢復登入，連線成功才在首頁提供「區網多人」。大廳顯示等待中的公開房，可重新整理、依代碼加入或建立房間；靜態子路徑建置不在首頁探測 API。
+- 同帳號重連時忽略舊 socket 的遲到關閉事件。斷線玩家保留座位 60 秒；最後一位真人離開滿 5 分鐘即停止房間並移除註冊，觀戰者在線或有人重新加入時不回收。
+- 驗證：`cargo test --locked -p uno-server` 包含暫停時鐘的邊界測試；瀏覽器雙客戶端操作見 `apps/web/e2e/multiplayer.spec.ts`，執行方式見 README。

@@ -6,6 +6,7 @@ import { DevCardsPage } from '@/pages/DevCardsPage'
 import { GamePage } from '@/pages/GamePage'
 import { HomePage } from '@/pages/HomePage'
 import { JoinRoomPage } from '@/pages/JoinRoomPage'
+import { LanPage } from '@/pages/LanPage'
 import { LeaderboardPage } from '@/pages/LeaderboardPage'
 import { LoginPage } from '@/pages/LoginPage'
 import { PlaceholderPage } from '@/pages/PlaceholderPage'
@@ -26,6 +27,7 @@ export function AppRoutes() {
   return (
     <Routes>
       <Route path="/" element={<HomePage />} />
+      {import.meta.env.BASE_URL === '/' && <Route path="/lan" element={<LanPage />} />}
       <Route path="/login" element={<LoginPage />} />
       <Route path="/register" element={<RegisterPage />} />
       <Route path="/create" element={<CreateRoomPage />} />

@@ -1,3 +1,5 @@
+import type { RoomInfo } from '@/generated/RoomInfo'
+
 export interface ApiUser {
   id: number
   name: string
@@ -133,6 +135,9 @@ export async function apiRequest<T>(
 export const apiClient = {
   serverInfo(): Promise<ServerInfoResponse> {
     return apiRequest<ServerInfoResponse>('/api/server-info')
+  },
+  publicRooms(signal: AbortSignal): Promise<RoomInfo[]> {
+    return apiRequest<RoomInfo[]>('/api/rooms', { signal })
   },
   me(): Promise<MeResponse> {
     return apiRequest<MeResponse>('/api/me')

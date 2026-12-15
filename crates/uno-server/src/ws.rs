@@ -12,7 +12,7 @@ use tokio::sync::mpsc;
 use uno_protocol::{ClientMsg, ErrorCode, ServerMsg, UserPublic, PROTOCOL_VERSION};
 
 use crate::db::users;
-use crate::rooms::{OutRx, RoomHandle};
+use crate::rooms::{OutRx, RoomCommand, RoomHandle};
 use crate::state::AppState;
 
 const HELLO_TIMEOUT: Duration = Duration::from_secs(5);
@@ -200,7 +200,12 @@ async fn handle_socket(socket: WebSocket, state: AppState) {
 
     // 連線結束：通知房間斷線（保留座位代打）。
     if let Some(room) = current_room.take() {
-        let _ = room.disconnect(user.id).await;
+        let _ = room
+            .send(RoomCommand::SocketClosed {
+                user_id: user.id,
+                out: out_tx.clone(),
+            })
+            .await;
     }
     drop(out_tx);
     let _ = forward.await;

@@ -35,6 +35,7 @@ export class GameSocket {
   connect(token?: string): void {
     const t = token ?? getStoredToken()
     if (!t) return
+    if (this.token !== null && this.token !== t) this.disconnect()
     this.token = t
     this.shouldStayConnected = true
     if (
@@ -42,6 +43,10 @@ export class GameSocket {
       (this.ws.readyState === WebSocket.OPEN || this.ws.readyState === WebSocket.CONNECTING)
     ) {
       return
+    }
+    if (this.reconnectTimer !== null) {
+      window.clearTimeout(this.reconnectTimer)
+      this.reconnectTimer = null
     }
     this.openSocket()
   }
@@ -52,10 +57,12 @@ export class GameSocket {
     const ws = new WebSocket(wsUrl())
     this.ws = ws
     ws.onopen = () => {
+      if (this.ws !== ws) return
       const hello: ClientMsg = { type: 'hello', token: this.token ?? '', protocol: 1 }
       ws.send(JSON.stringify(hello))
     }
     ws.onmessage = (ev: MessageEvent) => {
+      if (this.ws !== ws) return
       let msg: ServerMsg
       try {
         msg = JSON.parse(String(ev.data)) as ServerMsg
@@ -89,7 +96,8 @@ export class GameSocket {
       for (const fn of [...this.listeners]) fn(msg)
     }
     ws.onclose = () => {
-      if (this.ws === ws) this.ws = null
+      if (this.ws !== ws) return
+      this.ws = null
       if (!this.shouldStayConnected) {
         this.setStatus('disconnected')
         return
@@ -156,8 +164,11 @@ export class GameSocket {
       }
       this.ws = null
     }
+    this.user = null
+    this.token = null
     this.room = null
     this.lastJoin = null
+    this.reconnectDelayMs = 1000
     this.setStatus('disconnected')
   }
 }

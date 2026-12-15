@@ -37,6 +37,7 @@ export function CreateRoomPage() {
   const [isPublic, setIsPublic] = useState(true)
   const [nickname, setNickname] = useState('')
   const [busy, setBusy] = useState(false)
+  const [connected, setConnected] = useState(gameSocket.status === 'connected')
   const [error, setError] = useState<string | null>(null)
   const pendingRef = useRef(false)
 
@@ -45,6 +46,15 @@ export function CreateRoomPage() {
   useEffect(() => {
     if (token) gameSocket.connect(token)
   }, [token])
+
+  useEffect(() => gameSocket.subscribeStatus((status) => {
+    setConnected(status === 'connected')
+    if (status !== 'connected' && pendingRef.current) {
+      pendingRef.current = false
+      setBusy(false)
+      setError(t('room.serverOffline'))
+    }
+  }), [t])
 
   useEffect(
     () =>
@@ -180,7 +190,7 @@ export function CreateRoomPage() {
         )}
         <button
           type="button"
-          disabled={!user || busy}
+          disabled={!user || !connected || busy}
           onClick={() => void handleCreate()}
           className="min-h-12 rounded-2xl bg-btn-green px-5 text-base font-bold text-white disabled:opacity-40"
         >
