@@ -5,7 +5,7 @@ import type { LocalGameClock, LocalTurnTimer } from '@/game/GameClient'
 import type { ModeKind } from '@/generated/ModeKind'
 import type { Side } from '@/generated/Side'
 import { useTranslation, type TranslationKey } from '@/i18n'
-import { useSettings } from '@/settings/useSettings'
+import { GameIcon } from '@/components/layout/GameIcon'
 
 export interface TopBarProps {
   modeId: string
@@ -16,6 +16,7 @@ export interface TopBarProps {
   gameTimer?: LocalGameClock | null
   onLeaveRequest: () => void
   onOpenSettings?: () => void
+  onOpenChat?: () => void
 }
 
 function formatClock(ms: number): string {
@@ -68,11 +69,9 @@ export function TopBar({
   gameTimer = null,
   onLeaveRequest,
   onOpenSettings,
+  onOpenChat,
 }: TopBarProps) {
   const { t } = useTranslation()
-  const handSort = useSettings((s) => s.handSort)
-  const setHandSort = useSettings((s) => s.setHandSort)
-
   const modeKey = `mode.${modeId}` as TranslationKey
   const modeLabel = t(modeKey)
 
@@ -88,7 +87,7 @@ export function TopBar({
           className="flex min-h-11 min-w-11 items-center justify-center rounded-xl border border-white/10 bg-white/5 px-2.5 text-lg font-bold text-text-primary transition hover:bg-white/10 active:scale-95"
           aria-label={t('game.menuLeave')}
         >
-          ←
+          <GameIcon name="back" />
         </button>
         <div className="flex min-w-0 flex-wrap items-center gap-1.5">
           <span className="truncate text-sm font-bold tracking-[0.025em] text-text-primary sm:text-base">
@@ -117,18 +116,16 @@ export function TopBar({
           <GameClockBadge gameTimer={gameTimer} />
         )}
         <TurnTimer timer={timer} />
-        <button
-          type="button"
-          onClick={() => setHandSort(handSort === 'color' ? 'number' : 'color')}
-          className="hidden min-h-11 items-center rounded-xl border border-white/10 bg-white/5 px-3 text-xs font-semibold text-text-primary transition hover:bg-white/10 sm:flex"
-        >
-          {t('game.sortToggle', {
-            mode:
-              handSort === 'color'
-                ? t('settings.sortColor')
-                : t('settings.sortNumber'),
-          })}
-        </button>
+        {onOpenChat && (
+          <button
+            type="button"
+            onClick={onOpenChat}
+            className="flex min-h-11 min-w-11 items-center justify-center rounded-xl border border-white/10 bg-white/5"
+            aria-label={t('game.chatOpen')}
+          >
+            <GameIcon name="chat" />
+          </button>
+        )}
         {onOpenSettings ? (
           <button
             type="button"
@@ -136,7 +133,7 @@ export function TopBar({
             className="flex min-h-11 min-w-11 items-center justify-center rounded-xl border border-white/10 bg-white/5 text-lg transition hover:bg-white/10"
             aria-label={t('home.settings')}
           >
-            ⚙
+            <GameIcon name="settings" />
           </button>
         ) : (
           <Link
@@ -144,7 +141,7 @@ export function TopBar({
             className="flex min-h-11 min-w-11 items-center justify-center rounded-xl border border-white/10 bg-white/5 text-lg transition hover:bg-white/10"
             aria-label={t('home.settings')}
           >
-            ⚙
+            <GameIcon name="settings" />
           </Link>
         )}
       </div>

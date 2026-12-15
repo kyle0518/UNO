@@ -45,6 +45,7 @@ function ToggleRow({
       <button
         type="button"
         role="switch"
+        aria-label={`${label} · ${value ? t('common.on') : t('common.off')}`}
         aria-checked={value}
         onClick={() => onChange(!value)}
         className={[
@@ -88,7 +89,7 @@ function ScoringControls({
                 className={[
                   'min-h-11 rounded-xl px-3 text-xs font-bold',
                   active
-                    ? 'bg-accent text-neutral-950'
+                    ? 'bg-accent text-app-bg'
                     : 'bg-white/10 text-text-primary',
                 ].join(' ')}
               >
@@ -117,7 +118,7 @@ function ScoringControls({
                   className={[
                     'min-h-11 min-w-11 rounded-xl px-2.5 text-xs font-bold tabular-nums',
                     active
-                      ? 'bg-accent text-neutral-950'
+                      ? 'bg-accent text-app-bg'
                       : 'bg-white/10 text-text-primary',
                   ].join(' ')}
                 >
@@ -152,7 +153,7 @@ function DeckAndTimerControls({
         <select
           value={config.hand_size}
           onChange={(e) => onUpdate({ hand_size: Number(e.target.value) })}
-          className="min-h-11 rounded-xl border border-white/15 bg-black/40 px-3 text-xs font-semibold text-text-primary"
+          className="uno-select min-w-0 max-w-[60%] text-xs font-semibold"
         >
           {HAND_SIZE_OPTIONS.map((size) => (
             <option
@@ -173,7 +174,7 @@ function DeckAndTimerControls({
         <select
           value={config.deck_count}
           onChange={(e) => onUpdate({ deck_count: Number(e.target.value) })}
-          className="min-h-11 rounded-xl border border-white/15 bg-black/40 px-3 text-xs font-semibold text-text-primary"
+          className="uno-select min-w-0 max-w-[60%] text-xs font-semibold"
         >
           {DECK_COUNT_OPTIONS.map((dc) => (
             <option
@@ -192,7 +193,7 @@ function DeckAndTimerControls({
         <select
           value={config.uno_rule}
           onChange={(e) => onUpdate({ uno_rule: e.target.value as UnoRule })}
-          className="min-h-11 rounded-xl border border-white/15 bg-black/40 px-3 text-xs font-semibold text-text-primary"
+          className="uno-select min-w-0 max-w-[60%] text-xs font-semibold"
         >
           <option value="manual">{t('solo.unoManual')}</option>
           <option value="auto">{t('solo.unoAuto')}</option>
@@ -207,7 +208,7 @@ function DeckAndTimerControls({
           <select
             value={config.uno_penalty}
             onChange={(e) => onUpdate({ uno_penalty: Number(e.target.value) })}
-            className="min-h-11 rounded-xl border border-white/15 bg-black/40 px-3 text-xs font-semibold text-text-primary"
+            className="uno-select min-w-0 max-w-[60%] text-xs font-semibold"
           >
             {UNO_PENALTY_OPTIONS.map((count) => (
               <option key={count} value={count}>
@@ -223,7 +224,7 @@ function DeckAndTimerControls({
         <select
           value={config.turn_seconds}
           onChange={(e) => onUpdate({ turn_seconds: Number(e.target.value) })}
-          className="min-h-11 rounded-xl border border-white/15 bg-black/40 px-3 text-xs font-semibold text-text-primary"
+          className="uno-select min-w-0 max-w-[60%] text-xs font-semibold"
         >
           <option value={0}>{t('solo.noLimit')}</option>
           {TURN_SECONDS_OPTIONS.map((sec) => (
@@ -239,7 +240,7 @@ function DeckAndTimerControls({
         <select
           value={config.game_seconds}
           onChange={(e) => onUpdate({ game_seconds: Number(e.target.value) })}
-          className="min-h-11 rounded-xl border border-white/15 bg-black/40 px-3 text-xs font-semibold text-text-primary"
+          className="uno-select min-w-0 max-w-[60%] text-xs font-semibold"
         >
           <option value={0}>{t('solo.noLimit')}</option>
           {GAME_SECONDS_OPTIONS.map((sec) => (
@@ -265,7 +266,7 @@ export function SoloHouseRules({
   const isFlip = config.mode === 'flip'
 
   return (
-    <section className="rounded-2xl uno-surface p-4">
+    <section className="rounded-2xl uno-surface p-3">
       <button
         type="button"
         aria-expanded={open}
@@ -297,7 +298,7 @@ export function SoloHouseRules({
                 onChange={(e) =>
                   onUpdate({ stack_draw: e.target.value as StackDraw })
                 }
-                className="min-h-11 rounded-xl border border-white/15 bg-black/40 px-3 text-xs font-semibold text-text-primary"
+                className="uno-select min-w-0 max-w-[60%] text-xs font-semibold"
               >
                 <option value="none">{t('solo.stackNone')}</option>
                 <option value="same">{t('solo.stackSame')}</option>
@@ -315,7 +316,7 @@ export function SoloHouseRules({
                 onChange={(e) =>
                   onUpdate({ wild4_rule: e.target.value as Wild4Rule })
                 }
-                className="min-h-11 rounded-xl border border-white/15 bg-black/40 px-3 text-xs font-semibold text-text-primary"
+                className="uno-select min-w-0 max-w-[60%] text-xs font-semibold"
               >
                 {config.stack_draw === 'none' && (
                   <option value="challenge">{t('solo.wild4Challenge')}</option>

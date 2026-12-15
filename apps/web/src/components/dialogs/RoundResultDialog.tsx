@@ -1,3 +1,4 @@
+import { ModalLayer } from '@/components/layout/ModalLayer'
 import type { PublicPlayer } from '@/generated/PublicPlayer'
 import { useTranslation } from '@/i18n'
 
@@ -32,9 +33,7 @@ export function RoundResultDialog({
   const sorted = [...players].sort((a, b) => b.score - a.score)
 
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
+    <ModalLayer
       aria-labelledby="round-result-title"
       className="fixed inset-0 z-40 flex items-center justify-center bg-black/75 p-3 backdrop-blur-xs sm:p-4"
     >
@@ -115,6 +114,6 @@ export function RoundResultDialog({
           {t('game.nextRound')}
         </button>
       </div>
-    </div>
+    </ModalLayer>
   )
 }

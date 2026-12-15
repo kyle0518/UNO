@@ -55,7 +55,7 @@ export function DirectionRing({
       </motion.span>
       <span className="uno-turn-cue-copy">
         <strong>{clockwise ? t('game.forwardDir') : t('game.reverseDir')}</strong>
-        {nextName && <small>{t('game.nextInOrder')} · {nextName}</small>}
+        {nextName && <small>{t('game.orderNext')} · {nextName}</small>}
       </span>
     </aside>
   )

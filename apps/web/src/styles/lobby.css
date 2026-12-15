@@ -1,0 +1,336 @@
+/* Homepage, solo setup and room forms. Use the active theme for all UI text. */
+.uno-shell :is(button:not(:disabled), a, select) {
+  cursor: pointer;
+}
+
+.uno-shell :is(a, button, select, input) {
+  scroll-margin-block: 5rem 6rem;
+}
+
+.uno-shell[data-home="true"] {
+  background:
+    radial-gradient(ellipse at 75% 28%, color-mix(in srgb, var(--accent) 6%, transparent), transparent 53%),
+    var(--table-bg);
+}
+
+.uno-shell[data-home="true"] .uno-app-header {
+  position: relative;
+  min-height: calc(4.5rem + env(safe-area-inset-top));
+  width: min(100%, 69rem);
+  margin-inline: auto;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  backdrop-filter: none;
+}
+
+.uno-shell[data-home="true"] h1 {
+  margin-right: auto;
+  font: 700 1.65rem/1 var(--font-display);
+  letter-spacing: .01em;
+}
+
+.uno-home-tools,
+.uno-home-tools a,
+.uno-replay-link {
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+  font-size: .9rem;
+  font-weight: 700;
+}
+
+.uno-home-tools a,
+.uno-replay-link {
+  min-height: 44px;
+  padding: .6rem .85rem;
+  border-radius: .85rem;
+}
+
+.uno-home-tools a:hover,
+.uno-replay-link:hover {
+  background: var(--surface-strong);
+}
+
+.uno-shell[data-home="true"] main {
+  max-width: 69rem;
+  justify-content: center;
+  padding-top: .5rem;
+}
+
+.uno-home-hero {
+  display: grid;
+  grid-template-columns: minmax(18rem, .85fr) minmax(0, 1.15fr);
+  grid-template-areas: "copy art";
+  align-items: center;
+  gap: 3%;
+  padding: 0 2% 5vh;
+}
+
+.uno-deck-art {
+  grid-area: art;
+  width: 100%;
+  max-height: 60dvh;
+  justify-self: center;
+  filter: drop-shadow(0 18px 16px #0002);
+}
+
+.uno-home-copy {
+  grid-area: copy;
+  max-width: 29rem;
+  width: 100%;
+  justify-self: center;
+}
+
+.uno-home-copy h2 {
+  font: 700 clamp(3.5rem, 6.2vw, 5.25rem)/1.07 var(--font-display);
+  text-wrap: balance;
+  letter-spacing: -.035em;
+}
+
+.uno-home-copy > p {
+  margin-top: 1.1rem;
+  color: var(--text-muted);
+  line-height: 1.7;
+  text-wrap: pretty;
+}
+
+.uno-play-menu {
+  display: grid;
+  gap: .75rem;
+  margin-top: 2rem;
+}
+
+.uno-play-menu > :is(button, .uno-quiet-action) {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+  min-height: 4.25rem;
+  padding: .75rem 1.25rem;
+  border-radius: 1.15rem;
+  text-align: left;
+  line-height: 1.35;
+}
+
+.uno-play-menu > button.uno-primary-action {
+  min-height: 5rem;
+  box-shadow: inset 0 -4px 0 #0002, 0 14px 32px #0002;
+}
+
+.uno-play-menu span {
+  flex: 1;
+}
+
+.uno-play-menu strong {
+  font-size: 1.06rem;
+}
+
+.uno-play-menu button strong {
+  font-size: 1.35rem;
+}
+
+.uno-play-menu small,
+.uno-lan-actions small {
+  display: block;
+  margin-top: .2rem;
+  font-size: .82rem;
+  font-weight: 500;
+}
+
+.uno-quiet-action small,
+.uno-replay-link {
+  color: var(--text-muted);
+}
+
+.uno-replay-link {
+  justify-self: center;
+}
+
+.uno-lan-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: .75rem;
+}
+
+.uno-lan-actions a {
+  display: grid;
+  align-content: start;
+  padding: clamp(.9rem, 3vw, 1.5rem);
+  border-radius: 1.25rem;
+}
+
+.uno-lan-actions strong {
+  margin-top: .9rem;
+  font-size: 1.1rem;
+}
+
+.uno-field,
+.uno-select {
+  border-radius: .8rem;
+  border: 1px solid var(--surface-border);
+  background: color-mix(in srgb, var(--app-bg) 89%, var(--surface-strong));
+  min-height: 48px;
+  padding-inline: .75rem;
+}
+
+.uno-field::placeholder {
+  color: var(--text-muted);
+}
+
+.uno-code-input {
+  width: 100%;
+  min-width: 0;
+  text-align: center;
+  letter-spacing: .27em;
+  font: 700 1.75rem/1 var(--font-display);
+  min-height: 4rem;
+}
+
+.uno-code-input::placeholder {
+  font-size: 1rem;
+  letter-spacing: .02em;
+}
+
+.uno-mode-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: .65rem;
+}
+
+.uno-mode-tile {
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+  padding: .65rem .8rem;
+  background: var(--surface);
+  font-weight: 700;
+  text-align: left;
+  font-size: .875rem;
+  line-height: 1.3;
+  border: 1px solid var(--surface-border);
+  border-radius: .95rem;
+  min-height: 3.6rem;
+}
+
+.uno-mode-tile svg {
+  flex-shrink: 0;
+  color: var(--text-muted);
+}
+
+.uno-mode-tile:hover {
+  background: var(--surface-strong);
+}
+
+.uno-mode-tile[data-selected="true"] {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 10%, var(--surface));
+}
+
+.uno-mode-tile[data-selected="true"] svg {
+  color: var(--accent);
+}
+
+.uno-mode-tile svg:last-child {
+  margin-left: auto;
+}
+
+.uno-mode-description {
+  margin-top: .8rem;
+  font-size: .9rem;
+  line-height: 1.6;
+  color: var(--text-muted);
+  text-wrap: pretty;
+}
+
+.uno-mode-description strong {
+  color: var(--text-primary);
+  margin-right: .7rem;
+}
+
+.uno-player-count,
+.uno-seat-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .8rem;
+  font-size: .9rem;
+  font-weight: 700;
+  min-height: 44px;
+}
+
+.uno-player-count input {
+  width: 45%;
+  min-height: 44px;
+  accent-color: var(--accent);
+}
+
+.uno-seat-row {
+  padding-top: .5rem;
+  border-top: 1px solid var(--surface-border);
+  font-size: .85rem;
+}
+
+.uno-seat-row .uno-select {
+  min-width: 0;
+  max-width: 60%;
+  min-height: 44px;
+  font-size: .82rem;
+}
+
+.uno-start-bar {
+  position: sticky;
+  bottom: 0;
+  z-index: 5;
+  padding-block: .75rem max(.75rem, env(safe-area-inset-bottom));
+  background: linear-gradient(transparent, var(--app-bg) 28%);
+}
+
+.uno-start-bar .uno-primary-action {
+  width: 100%;
+  min-height: 3.4rem;
+  border-radius: 1rem;
+  font-weight: 700;
+}
+
+@media (max-width: 760px) {
+  .uno-mode-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .uno-mode-tile { min-height: 3.1rem; font-size: .8rem; padding: .55rem; gap: .45rem; }
+}
+
+@media (max-width: 680px) {
+  .uno-shell[data-home="true"] .uno-app-header {
+    min-height: calc(3.8rem + env(safe-area-inset-top));
+  }
+
+  .uno-home-tools { gap: 0; }
+  .uno-home-tools a { padding: .5rem; font-size: .825rem; gap: .35rem; }
+  .uno-home-hero {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "art" "copy";
+    gap: 1rem;
+    padding: 0;
+  }
+
+  .uno-deck-art { width: min(100%, 26rem); max-height: 32dvh; }
+  .uno-home-copy { text-align: center; }
+  .uno-home-copy h2 { font-size: clamp(2.4rem, 9.4vw, 3.4rem); }
+  .uno-home-copy > p { font-size: .9rem; margin-top: .7rem; text-wrap: balance; }
+  .uno-play-menu { gap: .6rem; margin-top: 1.3rem; }
+  .uno-play-menu > :is(button, .uno-quiet-action) { min-height: 3.75rem; padding: .65rem 1rem; }
+  .uno-play-menu > button.uno-primary-action { min-height: 4.35rem; }
+}
+
+@media (max-height: 510px) and (min-width: 681px) {
+  .uno-shell[data-home="true"] .uno-app-header { min-height: 3rem; }
+  .uno-home-hero { padding-bottom: 0; grid-template-columns: 1.25fr 1fr; }
+  .uno-home-copy h2 { font-size: 2.1rem; }
+  .uno-home-copy > p { margin-top: .35rem; line-height: 1.3; font-size: .875rem; }
+  .uno-play-menu { gap: .5rem; margin-top: .75rem; }
+  .uno-play-menu > :is(button.uno-primary-action, .uno-quiet-action) {
+    min-height: 3rem;
+    padding-block: .375rem;
+  }
+  .uno-play-menu strong { font-size: .95rem; }
+  .uno-play-menu small { margin-top: 0; }
+}

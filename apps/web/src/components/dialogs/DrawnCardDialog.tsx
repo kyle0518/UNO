@@ -1,3 +1,4 @@
+import { ModalLayer } from '@/components/layout/ModalLayer'
 import { useEffect } from 'react'
 import { UnoCard } from '@/components/card/UnoCard'
 import { activeCardFace } from '@/game/handSort'
@@ -36,6 +37,8 @@ export function DrawnCardDialog({
   useEffect(() => {
     if (!open || !canCallUno || unoCalled || !onCallUno) return
     const handleKey = (e: KeyboardEvent) => {
+      if (e.defaultPrevented || e.repeat || e.metaKey || e.ctrlKey || e.altKey || e.isComposing) return
+      if (e.target instanceof HTMLElement && (e.target.isContentEditable || e.target.closest('input, textarea, select'))) return
       if (e.key === 'u' || e.key === 'U') {
         e.preventDefault()
         onCallUno()
@@ -48,9 +51,7 @@ export function DrawnCardDialog({
   if (!open || !card) return null
 
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
+    <ModalLayer
       aria-labelledby="drawn-card-title"
       className="fixed inset-0 z-40 flex items-center justify-center bg-black/65 p-4 backdrop-blur-xs"
     >
@@ -84,6 +85,6 @@ export function DrawnCardDialog({
           </button>
         </div>
       </div>
-    </div>
+    </ModalLayer>
   )
 }

@@ -1,84 +1,64 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { useAuth } from '@/auth/useAuth'
 import { AppShell } from '@/components/layout/AppShell'
+import { GuestEntry } from '@/components/layout/GuestEntry'
 import { useTranslation } from '@/i18n'
+
+// Extract only an invite code. Never navigate to a supplied origin or silently
+// truncate a longer string to a different, valid room.
+function normalizeCode(input: string) {
+  const value = input.trim()
+  const invite = value.match(/^(?:https?:\/\/[^/?#]+)?\/r\/([a-z0-9]{6})\/?(?:[?#].*)?$/i)
+  return (invite?.[1] ?? value.replace(/[\s-]/g, '')).toUpperCase()
+}
 
 export function JoinRoomPage() {
   const { t } = useTranslation()
   const navigate = useNavigate()
   const user = useAuth((s) => s.user)
-  const guestLogin = useAuth((s) => s.guestLogin)
+  const codeInput = useRef<HTMLInputElement>(null)
   const [code, setCode] = useState('')
-  const [nickname, setNickname] = useState('')
-  const [error, setError] = useState<string | null>(null)
-
-  const normalized = code.trim().toUpperCase()
-  const valid = /^[A-Z0-9]{6}$/.test(normalized)
-
-  const handleGuest = async () => {
-    if (!nickname.trim()) return
-    setError(null)
-    try {
-      await guestLogin(nickname.trim())
-    } catch (e) {
-      setError(e instanceof Error ? e.message : String(e))
-    }
-  }
+  const valid = /^[A-Z0-9]{6}$/.test(code)
+  const malformed = code.length > 6 || /[^A-Z0-9]/.test(code)
 
   return (
     <AppShell title={t('route.joinRoom')}>
       <div className="mx-auto flex w-full max-w-md flex-col gap-5">
-        {!user && (
-          <section className="uno-page-panel flex flex-col gap-3 p-5">
-            <p className="text-sm font-semibold">{t('room.needLogin')}</p>
-            <div className="flex gap-2">
-              <input
-                value={nickname}
-                onChange={(e) => setNickname(e.target.value)}
-                placeholder={t('room.nickname')}
-                className="min-h-11 flex-1 rounded-xl border border-white/15 bg-black/40 px-3 text-sm"
-              />
-              <button
-                type="button"
-                onClick={() => void handleGuest()}
-                className="min-h-11 rounded-xl bg-btn-green px-4 text-sm font-bold text-white"
-              >
-                {t('room.enter')}
-              </button>
-            </div>
-          </section>
-        )}
-
-        <section className="uno-page-panel flex flex-col gap-3 p-5">
-          <label htmlFor="room-code" className="text-sm font-bold">
-            {t('room.joinCode')}
-          </label>
+        <GuestEntry onSuccess={() => codeInput.current?.focus()} />
+        <form
+          className="uno-page-panel grid min-w-0 gap-4 p-5 sm:p-6"
+          onSubmit={(e) => {
+            e.preventDefault()
+            if (user && valid) void navigate(`/r/${code}`)
+          }}
+        >
+          <label htmlFor="room-code" className="font-bold">{t('room.joinCode')}</label>
           <input
             id="room-code"
+            ref={codeInput}
             value={code}
-            onChange={(e) => setCode(e.target.value.toUpperCase().slice(0, 6))}
+            onChange={(e) => setCode(normalizeCode(e.target.value))}
             placeholder={t('room.codePlaceholder')}
             inputMode="text"
             autoCapitalize="characters"
             autoComplete="off"
-            className="min-h-14 rounded-xl border border-white/15 bg-black/40 px-4 text-center font-display text-2xl font-bold tracking-[0.3em]"
+            spellCheck={false}
+            aria-invalid={malformed}
+            aria-describedby="room-code-hint"
+            className="uno-field uno-code-input"
           />
-        </section>
-
-        {error && (
-          <p role="alert" className="text-sm font-semibold text-red-300">
-            {error}
+          <p id="room-code-hint" className={malformed ? 'text-sm text-text-error' : 'text-sm text-text-muted'}>
+            {malformed ? t('room.codeInvalid') : t('room.codeHelp')}
           </p>
-        )}
-        <button
-          type="button"
-          disabled={!user || !valid}
-          onClick={() => void navigate(`/r/${normalized}`)}
-          className="min-h-12 rounded-2xl bg-btn-green px-5 text-base font-bold text-white disabled:opacity-40"
-        >
-          {t('room.join')}
-        </button>
+          <button
+            type="submit"
+            disabled={!user || !valid}
+            className="uno-primary-action min-h-12 rounded-2xl px-5 text-base font-bold"
+          >
+            {t('room.join')}
+          </button>
+        </form>
       </div>
     </AppShell>
   )

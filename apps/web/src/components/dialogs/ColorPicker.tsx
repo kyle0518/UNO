@@ -1,3 +1,4 @@
+import { ModalLayer } from '@/components/layout/ModalLayer'
 import { useEffect } from 'react'
 import { COLOR_BLIND_SYMBOL, COLOR_CSS_VAR } from '@/components/card/cardMeta'
 import type { Color } from '@/generated/Color'
@@ -47,6 +48,8 @@ export function ColorPicker({
   useEffect(() => {
     if (!open) return
     const handleKey = (e: KeyboardEvent) => {
+      if (e.defaultPrevented || e.repeat || e.metaKey || e.ctrlKey || e.altKey || e.isComposing) return
+      if (e.target instanceof HTMLElement && (e.target.isContentEditable || e.target.closest('input, textarea, select'))) return
       if (e.key >= '1' && e.key <= '4') {
         const picked = choices[Number(e.key) - 1]
         if (picked) {
@@ -65,9 +68,7 @@ export function ColorPicker({
   if (!open) return null
 
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
+    <ModalLayer
       aria-labelledby="color-picker-title"
       className="fixed inset-0 z-40 flex items-center justify-center bg-black/65 p-4 backdrop-blur-xs"
     >
@@ -111,6 +112,6 @@ export function ColorPicker({
           />
         </div>
       </div>
-    </div>
+    </ModalLayer>
   )
 }

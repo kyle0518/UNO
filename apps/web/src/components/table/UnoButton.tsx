@@ -8,9 +8,9 @@ export interface UnoButtonProps {
 }
 
 const POSITION_CLASSES: Record<'portrait' | 'short' | 'desktop', string> = {
-  portrait: 'h-16 w-16',
-  short: 'h-14 w-14',
-  desktop: 'h-[72px] w-[72px]',
+  portrait: 'h-12 w-16',
+  short: 'h-11 w-14',
+  desktop: 'h-12 w-24',
 }
 
 export function UnoButton({
@@ -25,16 +25,17 @@ export function UnoButton({
     <button
       type="button"
       data-testid="uno-button"
+      aria-keyshortcuts="U"
       disabled={!enabled}
       onClick={onClick}
       className={[
-        'uno-action-button relative z-30 flex shrink-0 items-center justify-center rounded-[22px] border text-base font-black tracking-tight transition-transform duration-150 active:scale-95',
+        'uno-action-button relative z-30 flex shrink-0 items-center justify-center rounded-2xl border text-base font-black tracking-tight transition-transform duration-150 active:scale-95',
         POSITION_CLASSES[layout],
         enabled
           ? urgent
-            ? 'uno-action-button--urgent border-accent bg-uno-red text-white'
+            ? 'uno-action-button--urgent border-accent bg-btn-red text-white'
             : 'border-white/15 bg-btn-red text-white hover:-translate-y-1'
-          : 'cursor-not-allowed border-white/10 bg-black/20 text-text-muted opacity-60',
+          : 'cursor-not-allowed border-surface-border bg-surface text-text-muted',
       ].join(' ')}
       aria-label={t('game.unoButton')}
     >

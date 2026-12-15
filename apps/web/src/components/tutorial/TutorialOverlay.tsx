@@ -1,3 +1,4 @@
+import { ModalLayer } from '@/components/layout/ModalLayer'
 import { useCallback, useEffect, useState } from 'react'
 import { UnoCard } from '@/components/card/UnoCard'
 import type { CardFace } from '@/generated/CardFace'
@@ -79,9 +80,7 @@ export function TutorialOverlay({
   const isLast = stepIndex === TUTORIAL_STEPS.length - 1
 
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
+    <ModalLayer
       aria-labelledby="tutorial-title"
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4"
     >
@@ -183,6 +182,6 @@ export function TutorialOverlay({
           )}
         </div>
       </div>
-    </div>
+    </ModalLayer>
   )
 }

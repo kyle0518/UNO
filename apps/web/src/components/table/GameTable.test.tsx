@@ -398,3 +398,108 @@ describe('GameTable', () => {
     expect(screen.getByText(/\+75/)).toBeInTheDocument()
   })
 })
+
+describe('Action dock', () => {
+  function setup(view: PlayerView) {
+    const onSelectCard = vi.fn()
+    const onSendAction = vi.fn()
+    render(
+      <MemoryRouter>
+        <GameTable
+          view={view}
+          playerNames={['You', 'AI 1', 'AI 2', 'AI 3']}
+          selectedCardId={null}
+          timer={null}
+          lastError={null}
+          activeFx={null}
+          unoPopup={null}
+          skippedSeat={null}
+          colorRipple={null}
+          flipping={false}
+          confettiSeq={0}
+          onSelectCard={onSelectCard}
+          onSendAction={onSendAction}
+          onNextRound={vi.fn()}
+          onLeaveRequest={vi.fn()}
+        />
+      </MemoryRouter>,
+    )
+    return { onSelectCard, onSendAction }
+  }
+
+  it('counts unique legal cards, skips blocked cards and wraps from either end', () => {
+    const view = sampleView()
+    view.my_hand.push({ id: 12, light: { color: 'blue', face: { k: 'number', v: 5 } }, dark: null })
+    view.legal.push({ type: 'jump_in', card: 10 }, { type: 'play', card: 12 })
+    const { onSelectCard, onSendAction } = setup(view)
+    const red = screen.getByRole('button', { name: /紅色 8/ })
+    const blue = screen.getByRole('button', { name: /藍色 5/ })
+    expect(screen.getByRole('status')).toHaveTextContent('可出 2 張')
+    fireEvent.click(screen.getByRole('button', { name: '下一張可出的牌' }))
+    expect(red).toHaveFocus()
+    fireEvent.keyDown(red, { key: 'ArrowLeft' })
+    expect(blue).toHaveFocus()
+    expect(onSelectCard).toHaveBeenLastCalledWith(12)
+    fireEvent.keyDown(blue, { key: 'ArrowRight' })
+    expect(red).toHaveFocus()
+    fireEvent.keyDown(red, { key: 'End' })
+    expect(blue).toHaveFocus()
+    fireEvent.keyDown(blue, { key: 'Home' })
+    expect(red).toHaveFocus()
+    expect(onSendAction).not.toHaveBeenCalled()
+    fireEvent.click(red)
+    expect(onSendAction).toHaveBeenCalledWith({ type: 'play', card: 10 })
+  })
+
+  it('keeps browser shortcuts, other buttons and diagonal hand scrolling from playing cards', () => {
+    const { onSendAction } = setup(sampleView())
+    const draw = screen.getByTestId('draw-pile')
+    const card = screen.getByRole('button', { name: /紅色 8/ })
+    expect(fireEvent.keyDown(draw, { key: 'Enter' })).toBe(true)
+    fireEvent.keyDown(document.body, { key: 'd', ctrlKey: true })
+    fireEvent.keyDown(document.body, { key: 'u', metaKey: true })
+    fireEvent.keyDown(document.body, { key: 'd', repeat: true })
+    const pointer = { pointerId: 7, pointerType: 'touch' }
+    fireEvent.pointerDown(card, { ...pointer, clientX: 130, clientY: 180 })
+    fireEvent.pointerMove(card, { ...pointer, clientX: 45, clientY: 120 })
+    fireEvent.pointerUp(card, pointer)
+    fireEvent.click(card)
+    expect(onSendAction).not.toHaveBeenCalled()
+    fireEvent.keyDown(document.body, { key: 'D' })
+    fireEvent.keyDown(document.body, { key: 'u' })
+    expect(onSendAction.mock.calls).toEqual([[{ type: 'draw' }], [{ type: 'call_uno' }]])
+  })
+
+  it('shows draw-only instructions without card controls', () => {
+    const view = sampleView()
+    view.legal = [{ type: 'draw' }]
+    setup(view)
+    expect(screen.getByRole('status')).toHaveTextContent('請抽牌')
+    expect(screen.queryByRole('button', { name: '下一張可出的牌' })).toBeNull()
+    expect(screen.queryByTestId('playable-indicator')).toBeNull()
+  })
+
+  it('keeps jump-in available on another player’s turn', () => {
+    const view = sampleView()
+    view.decision_player = 2
+    view.legal = [{ type: 'jump_in', card: 10 }]
+    const { onSendAction } = setup(view)
+    expect(screen.getByRole('status')).toHaveTextContent('AI 2')
+    expect(screen.getByRole('status')).toHaveTextContent('可搶出 1 張')
+    expect(screen.getByTestId('playable-indicator')).toHaveTextContent('搶出')
+    fireEvent.click(screen.getByRole('button', { name: /紅色 8/ }))
+    expect(onSendAction).toHaveBeenCalledWith({ type: 'jump_in', card: 10 })
+  })
+
+  it('shows all seats, without a personal hand or call button, to a spectator', () => {
+    const view = sampleView()
+    view.me = null
+    view.my_hand = []
+    view.legal = []
+    setup(view)
+    expect(document.querySelectorAll('[data-seat]')).toHaveLength(view.players.length)
+    expect(screen.queryByTestId('player-hand')).toBeNull()
+    expect(screen.queryByTestId('uno-button')).toBeNull()
+    expect(screen.getByText('觀戰中')).toBeVisible()
+  })
+})

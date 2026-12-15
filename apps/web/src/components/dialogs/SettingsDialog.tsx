@@ -1,3 +1,4 @@
+import { ModalLayer } from '@/components/layout/ModalLayer'
 import { useEffect } from 'react'
 import { SettingsPanel } from '@/components/settings/SettingsPanel'
 import { useTranslation } from '@/i18n'
@@ -25,9 +26,7 @@ export function SettingsDialog({ open, onClose }: SettingsDialogProps) {
   if (!open) return null
 
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
+    <ModalLayer
       aria-labelledby="settings-dialog-title"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose()
@@ -51,6 +50,6 @@ export function SettingsDialog({ open, onClose }: SettingsDialogProps) {
           <SettingsPanel />
         </div>
       </div>
-    </div>
+    </ModalLayer>
   )
 }

@@ -2,7 +2,7 @@ import { mkdirSync } from 'node:fs'
 import path from 'node:path'
 import { expect, test, type Browser, type Page } from '@playwright/test'
 
-const captures = path.resolve(process.cwd(), 'mobile-screenshots')
+const captures = process.env.UNO_SCREENSHOTS_DIR ?? path.resolve(process.cwd(), 'mobile-screenshots')
 
 async function enterSolo(page: Page) {
   await page.addInitScript(() => {
@@ -67,6 +67,7 @@ async function checkPhoneGame(
         hand: bounds('[data-testid="player-hand"]'),
         uno: bounds('[data-testid="uno-button"]'),
         draw: bounds('[data-testid="draw-pile"]'),
+        direction: bounds('.uno-turn-cue'),
         cardTops: cards,
       }
     })()`) as {
@@ -74,7 +75,8 @@ async function checkPhoneGame(
       height: number
       scrollWidth: number
       scrollHeight: number
-      arena: { height: number } | null
+      arena: { y: number; height: number; bottom: number } | null
+      direction: { y: number; bottom: number }
       dock: { bottom: number } | null
       hand: { height: number } | null
       uno: { x: number; width: number; bottom: number } | null
@@ -96,6 +98,9 @@ async function checkPhoneGame(
     expect(metrics.uno!.bottom, `${label}: UNO below viewport`).toBeLessThanOrEqual(height + 1)
     expect(metrics.draw!.width, `${label}: draw tap area too narrow`).toBeGreaterThanOrEqual(40)
     expect(metrics.draw!.height, `${label}: draw tap area too short`).toBeGreaterThanOrEqual(44)
+
+    expect(metrics.direction.y, `${label}: turn guide above table`).toBeGreaterThanOrEqual(metrics.arena!.y)
+    expect(metrics.direction.bottom, `${label}: turn guide covered by dock`).toBeLessThanOrEqual(metrics.arena!.bottom)
 
     if (metrics.cardTops.length > 1) {
       const delta = Math.max(...metrics.cardTops) - Math.min(...metrics.cardTops)
@@ -153,4 +158,57 @@ test.describe('Real phone viewport gameplay checks', () => {
   test('Phone landscape: small cards and a usable draw pile', async ({ browser }) => {
     await checkPhoneGame(browser, 'phone-landscape', 844, 390)
   })
+})
+
+test('long hands: cycle to each legal card without playing, then confirm by touch', async ({ browser }) => {
+  const context = await browser.newContext({
+    viewport: { width: 360, height: 740 },
+    isMobile: true,
+    hasTouch: true,
+    reducedMotion: 'reduce',
+  })
+  try {
+    const page = await context.newPage()
+    // Repeat this deal so a legal card is beyond the initial visible strip.
+    await page.addInitScript(`
+      localStorage.setItem('uno-tutorial-seen', '1')
+      localStorage.setItem('uno-settings', JSON.stringify({
+        state: { animSpeed: 'off', volume: 0, vibration: false }, version: 0,
+      }))
+      const original = crypto.getRandomValues.bind(crypto)
+      crypto.getRandomValues = (b) => {
+        if (!(b instanceof Uint32Array) || b.length !== 2) return original(b)
+        b.set([0, 5])
+        return b
+      }
+    `)
+    await page.goto('/solo')
+    await page.getByRole('button', { name: /房規與細節設定/ }).click()
+    await page.getByLabel(/起始手牌/).selectOption('15')
+    await page.getByTestId('start-solo-game').click()
+    const hand = page.getByTestId('player-hand')
+    await expect(hand).toHaveAttribute('data-scrollable', 'true', { timeout: 15_000 })
+    const next = page.getByRole('button', { name: '下一張可出的牌' })
+    await expect(next).toBeVisible()
+    const legal = hand.locator('[data-playable="true"]')
+    const total = await legal.count()
+    expect(total).toBeGreaterThan(1)
+    // On a new turn the rail initially reveals the first, not the last, legal play.
+    await expect(legal.first()).toBeInViewport({ ratio: 0.95 })
+    await expect(legal.last()).not.toBeInViewport()
+    for (let i = 0; i < total; i += 1) {
+      await next.tap()
+      const card = legal.nth(i)
+      await expect(card).toHaveAttribute('data-selected', 'true')
+      await expect(card).toBeInViewport({ ratio: 0.95 })
+      await expect(card.locator('button')).toHaveAttribute('aria-pressed', 'true')
+    }
+    await expect(legal.last()).toBeInViewport({ ratio: 0.95 })
+    await expect(hand.locator('[data-card-id]')).toHaveCount(15)
+    const id = await legal.last().getAttribute('data-card-id')
+    await legal.last().locator('button').tap({ position: { x: 10, y: 28 } })
+    await expect(hand.locator(`[data-card-id="${id}"]`)).toHaveCount(0)
+  } finally {
+    await context.close()
+  }
 })

@@ -1,3 +1,4 @@
+import { ModalLayer } from '@/components/layout/ModalLayer'
 import { activeCardFace } from '@/game/handSort'
 import type { Card } from '@/generated/Card'
 import type { Side } from '@/generated/Side'
@@ -46,9 +47,7 @@ export function ChallengeDialog({
         : t('game.acceptBtn')
 
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
+    <ModalLayer
       aria-labelledby="challenge-title"
       className="fixed inset-0 z-40 flex items-center justify-center bg-black/65 p-4 backdrop-blur-xs"
     >
@@ -79,6 +78,6 @@ export function ChallengeDialog({
           </button>
         </div>
       </div>
-    </div>
+    </ModalLayer>
   )
 }

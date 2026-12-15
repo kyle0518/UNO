@@ -20,6 +20,7 @@ export interface UnoCardProps {
   size: CardSize
   state?: CardState
   colorBlind?: boolean
+  selected?: boolean
   onClick?: () => void
   className?: string
 }
@@ -46,6 +47,7 @@ export function UnoCard({
   size,
   state = 'normal',
   colorBlind,
+  selected,
   onClick,
   className = '',
 }: UnoCardProps) {
@@ -83,7 +85,7 @@ export function UnoCard({
 
   const content =
     state === 'disabled' ? (
-      <span className="block h-full w-full opacity-[0.74] brightness-[0.90]">
+      <span className="block h-full w-full brightness-[0.74] saturate-[0.7]">
         {contentInner}
       </span>
     ) : (
@@ -95,6 +97,7 @@ export function UnoCard({
       <button
         type="button"
         disabled={state === 'disabled'}
+        aria-pressed={selected}
         onClick={onClick}
         style={style}
         className={wrapperClasses}

@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
-import { motion } from 'motion/react'
+import { useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState, type Ref } from 'react'
+import { motion, useReducedMotion } from 'motion/react'
 import { UnoCard } from '@/components/card/UnoCard'
 import { activeCardFace, backCardFace, sortHand } from '@/game/handSort'
 import type { Action } from '@/generated/Action'
@@ -8,10 +8,17 @@ import type { Side } from '@/generated/Side'
 import { useSettings } from '@/settings/useSettings'
 import { useTranslation } from '@/i18n'
 
+export interface HandControls {
+  cycle: (delta: -1 | 1) => void
+}
+
 export interface HandProps {
+  ref?: Ref<HandControls>
   cards: Card[]
   side: Side
-  legal: Action[]
+  cardActions: ReadonlyMap<number, Action>
+  canDraw: boolean
+  canCallUno: boolean
   selectedCardId: number | null
   compact?: boolean
   cardSize?: 'sm' | 'md' | 'lg'
@@ -24,7 +31,10 @@ export interface HandProps {
 export function Hand({
   cards,
   side,
-  legal,
+  ref,
+  cardActions,
+  canDraw,
+  canCallUno,
   selectedCardId,
   compact = true,
   cardSize,
@@ -39,8 +49,7 @@ export function Hand({
   const containerRef = useRef<HTMLDivElement | null>(null)
   const cardRefs = useRef<(HTMLDivElement | null)[]>([])
   const [containerWidth, setContainerWidth] = useState(360)
-  const [focusedIdx, setFocusedIdx] = useState(0)
-  const [kbdActive, setKbdActive] = useState(false)
+  const reducedMotion = useReducedMotion()
 
   const pointerStartRef = useRef<{
     cardId: number
@@ -77,69 +86,76 @@ export function Hand({
     [cards, side, handSort],
   )
 
-  const legalCardAction = useMemo(() => {
-    const map = new Map<number, Action>()
-    for (const act of legal) {
-      if (act.type === 'play') {
-        map.set(act.card, act)
-      } else if (act.type === 'jump_in' && !map.has(act.card)) {
-        map.set(act.card, act)
-      }
-    }
-    return map
-  }, [legal])
+  const playable = useMemo(
+    () => sortedCards.flatMap((card, index) => cardActions.has(card.id) ? [index] : []),
+    [sortedCards, cardActions],
+  )
 
-  const canDraw = legal.some((a) => a.type === 'draw')
-  const canCallUno = legal.some((a) => a.type === 'call_uno')
+  const reveal = useCallback((index: number) => {
+    const rail = containerRef.current
+    const item = cardRefs.current[index]
+    if (!rail || !item || rail.scrollWidth <= rail.clientWidth) return
+    const outer = rail.getBoundingClientRect()
+    const card = item.getBoundingClientRect()
+    // Only scroll the hand: never move the viewport or a parent dialog.
+    if (card.left < outer.left + 6) rail.scrollLeft += card.left - outer.left - 6
+    else if (card.right > outer.right - 6) rail.scrollLeft += card.right - outer.right + 6
+  }, [])
+
+  const selectedIndex = sortedCards.findIndex((card) => card.id === selectedCardId)
+  const firstToShow = playable.includes(selectedIndex) ? selectedIndex : playable[0]
+  useEffect(() => {
+    if (firstToShow !== undefined) reveal(firstToShow)
+  }, [firstToShow, reveal, containerWidth, sortedCards.length])
+
+  const focusPlayable = useCallback((delta: -1 | 1, edge = false) => {
+    if (!playable.length) return
+    const focused = cardRefs.current.findIndex((node) => node?.contains(document.activeElement))
+    const active = playable.indexOf(focused >= 0 ? focused : selectedIndex)
+    const position = edge || active < 0
+      ? (delta > 0 ? 0 : playable.length - 1)
+      : (active + delta + playable.length) % playable.length
+    const index = playable[position]!
+    const id = sortedCards[index]!.id
+    onSelectCard(id)
+    reveal(index)
+    cardRefs.current[index]?.querySelector('button')?.focus({ preventScroll: true })
+  }, [onSelectCard, playable, reveal, selectedIndex, sortedCards])
+
+  useImperativeHandle(ref, () => ({ cycle: focusPlayable }), [focusPlayable])
 
   useEffect(() => {
     const handleKey = (e: KeyboardEvent) => {
-      const target = e.target as HTMLElement | null
-      if (
-        target &&
-        (target.tagName === 'INPUT' ||
-          target.tagName === 'TEXTAREA' ||
-          target.tagName === 'SELECT')
-      ) {
-        return
-      }
+      if (e.defaultPrevented || e.isComposing || e.metaKey || e.ctrlKey || e.altKey) return
+      const target = e.target instanceof HTMLElement ? e.target : null
+      if (target?.isContentEditable || target?.closest('input, textarea, select')) return
       if (document.querySelector('[role="dialog"][aria-modal="true"]')) return
 
-      if (e.key === 'ArrowRight' && sortedCards.length > 0) {
+      // Let native buttons, links and form controls keep their own keyboard actions.
+      const inHand = target !== null && containerRef.current?.contains(target)
+      const free = !target || target === document.body || target === document.documentElement
+      if ((inHand || free) && playable.length &&
+          ['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) {
         e.preventDefault()
-        setKbdActive(true)
-        const next = (focusedIdx + 1) % sortedCards.length
-        setFocusedIdx(next)
-        const card = sortedCards[next]
-        if (card) {
-          onSelectCard(legalCardAction.has(card.id) ? card.id : null)
-          const btn = cardRefs.current[next]?.querySelector('button')
-          btn?.focus()
-        }
-      } else if (e.key === 'ArrowLeft' && sortedCards.length > 0) {
+        focusPlayable(e.key === 'ArrowLeft' || e.key === 'End' ? -1 : 1,
+          e.key === 'Home' || e.key === 'End')
+      } else if (e.key === 'Escape' && selectedCardId !== null) {
         e.preventDefault()
-        setKbdActive(true)
-        const prev = (focusedIdx - 1 + sortedCards.length) % sortedCards.length
-        setFocusedIdx(prev)
-        const card = sortedCards[prev]
-        if (card) {
-          onSelectCard(legalCardAction.has(card.id) ? card.id : null)
-          const btn = cardRefs.current[prev]?.querySelector('button')
-          btn?.focus()
-        }
-      } else if (e.key === 'Enter') {
-        const currentCard =
-          sortedCards.find((c) => c.id === selectedCardId) ?? sortedCards[focusedIdx]
-        if (!currentCard) return
-        const act = legalCardAction.get(currentCard.id)
-        if (act) {
-          e.preventDefault()
-          onPlayAction(act)
-        }
-      } else if ((e.key === 'd' || e.key === 'D') && canDraw) {
+        onSelectCard(null)
+      } else if (inHand && (e.key === 'Enter' || e.key === ' ')) {
+        // A hybrid device may have selected this card using touch first.
+        lastPointerTypeRef.current = 'keyboard'
+        swipedCardRef.current = null
+        if (e.repeat) e.preventDefault()
+      } else if (e.key === 'Enter' && free && !e.repeat && selectedCardId !== null) {
+        const action = cardActions.get(selectedCardId)
+        if (!action) return
+        e.preventDefault()
+        onPlayAction(action)
+      } else if (e.key.toLowerCase() === 'd' && canDraw && !e.repeat) {
         e.preventDefault()
         onDraw()
-      } else if ((e.key === 'u' || e.key === 'U') && canCallUno) {
+      } else if (e.key.toLowerCase() === 'u' && canCallUno && !e.repeat) {
         e.preventDefault()
         onCallUno()
       }
@@ -147,32 +163,24 @@ export function Hand({
     window.addEventListener('keydown', handleKey)
     return () => window.removeEventListener('keydown', handleKey)
   }, [
-    sortedCards,
-    focusedIdx,
-    selectedCardId,
-    legalCardAction,
-    canDraw,
-    canCallUno,
-    onSelectCard,
-    onPlayAction,
-    onDraw,
-    onCallUno,
+    playable, selectedCardId, cardActions, focusPlayable, canDraw, canCallUno,
+    onSelectCard, onPlayAction, onDraw, onCallUno,
   ])
 
   const resolvedSize = cardSize ?? (compact ? 'md' : 'lg')
   const cardWidth = resolvedSize === 'sm' ? 56 : resolvedSize === 'md' ? 80 : 110
   const n = sortedCards.length
-  const availWidth = Math.max(containerWidth - 24, cardWidth)
+  const availWidth = Math.max(containerWidth - 16, cardWidth)
   const rawStep = n <= 1 ? cardWidth : (availWidth - cardWidth) / (n - 1)
   // A horizontally overlapping phone hand still needs a touchable exposed
   // edge on every card (at least 44 CSS pixels); enable scrolling if needed.
-  const minStep = compact ? Math.min(cardWidth, 44) : cardWidth * 0.42
-  const maxStep = cardWidth * 0.75
+  const minStep = Math.min(cardWidth, 44)
+  const maxStep = cardWidth * 0.86
   const scrollable = n > 1 && rawStep < minStep
   const step =
     n <= 1 ? cardWidth : scrollable ? minStep : Math.min(maxStep, rawStep)
   const overlapMargin = step - cardWidth
-  const useAnim = animSpeed !== 'off'
+  const useAnim = animSpeed !== 'off' && !reducedMotion
   // Fan only when the complete hand fits. Horizontal scrolling stays flat and usable.
   // Touch hands stay level; desktop fans are deliberately subtle.
   // A playable card must not jump vertically relative to its neighbors.
@@ -183,15 +191,18 @@ export function Hand({
     <div
       ref={containerRef}
       data-testid="player-hand"
+      data-scrollable={scrollable}
+      role="group"
+      aria-label={t('game.yourHand')}
       onClick={(e) => {
         if (e.target === e.currentTarget && selectedCardId !== null) {
           onSelectCard(null)
         }
       }}
       className={[
-        'uno-hand-rail relative flex w-full shrink-0 overflow-x-auto px-2 select-none sm:px-4',
+        'uno-hand-rail relative flex w-full shrink-0 overflow-x-auto px-2 select-none',
         resolvedSize === 'sm'
-          ? 'pb-2 pt-3'
+          ? 'pb-2 pt-4'
           : resolvedSize === 'md'
             ? 'pb-3 pt-5'
             : 'pb-4 pt-7',
@@ -209,9 +220,9 @@ export function Hand({
         ].join(' ')}
       >
         {sortedCards.map((card, idx) => {
-          const action = legalCardAction.get(card.id)
+          const action = cardActions.get(card.id)
           const isPlayable = Boolean(action)
-          const isSelected = selectedCardId === card.id
+          const isSelected = selectedCardId === card.id && isPlayable
           const state = !isPlayable
             ? 'disabled'
             : isSelected
@@ -273,8 +284,6 @@ export function Hand({
                 touchAction: action ? 'pan-x' : undefined,
               }}
               onPointerDown={(e) => {
-                setKbdActive(false)
-                setFocusedIdx(idx)
                 lastPointerTypeRef.current = e.pointerType || 'mouse'
                 swipedCardRef.current = null
                 if (!action) {
@@ -291,9 +300,15 @@ export function Hand({
               }}
               onPointerMove={(e) => {
                 const start = pointerStartRef.current
-                if (!start || start.cardId !== card.id || !action) return
+                if (!start || start.pointerId !== e.pointerId || start.cardId !== card.id || !action) return
                 const dy = start.y - e.clientY
                 const dx = Math.abs(e.clientX - start.x)
+                if (!start.capturing && dx > 10 && dx >= dy) {
+                  // Lock horizontal scrolling before it can become a diagonal play.
+                  swipedCardRef.current = card.id
+                  pointerStartRef.current = null
+                  return
+                }
                 if (!start.capturing && dy > 10 && dy > dx) {
                   start.capturing = true
                   try {
@@ -311,7 +326,7 @@ export function Hand({
                     offsetY: -Math.min(Math.max(0, dy), 72),
                   })
                 }
-                if (dy > 40) {
+                if (start.capturing && dy > 40 && dy > dx) {
                   swipedCardRef.current = card.id
                   pointerStartRef.current = null
                   setDragState(null)
@@ -321,7 +336,7 @@ export function Hand({
               }}
               onPointerUp={(e) => {
                 const start = pointerStartRef.current
-                if (start && start.cardId === card.id) {
+                if (start && start.pointerId === e.pointerId && start.cardId === card.id) {
                   if (start.capturing) {
                     releaseCapture(e.currentTarget, e.pointerId)
                   }
@@ -331,7 +346,7 @@ export function Hand({
               }}
               onPointerCancel={(e) => {
                 const start = pointerStartRef.current
-                if (start && start.cardId === card.id) {
+                if (start && start.pointerId === e.pointerId && start.cardId === card.id) {
                   if (start.capturing) {
                     releaseCapture(e.currentTarget, e.pointerId)
                   }
@@ -349,11 +364,7 @@ export function Hand({
                 back={backCardFace(card, side)}
                 size={resolvedSize}
                 state={state}
-                className={
-                  kbdActive && focusedIdx === idx
-                    ? 'ring-2 ring-white/85'
-                    : ''
-                }
+                selected={isSelected}
                 onClick={handleTrigger}
               />
               {isPlayable && (
@@ -362,7 +373,7 @@ export function Hand({
                   className="uno-hand-playable-flag"
                   aria-hidden="true"
                 >
-                  {t('game.playableHint')}
+                  {t(action?.type === 'jump_in' ? 'game.jumpFlag' : 'game.playableHint')}
                 </span>
               )}
             </motion.div>

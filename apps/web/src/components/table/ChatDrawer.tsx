@@ -1,8 +1,7 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { ChatEntry } from '@/game/store'
-import { useTranslation } from '@/i18n'
-
-const CHAT_EMOTES = ['thumbs_up', 'laugh', 'angry', 'cry', 'fire', 'uno'] as const
+import { useTranslation, type TranslationKey } from '@/i18n'
+import { EmoteButtons } from './EmoteButtons'
 
 export interface ChatDrawerProps {
   open: boolean
@@ -17,12 +16,29 @@ export function ChatDrawer({ open, chat, onClose, onSend, onEmote }: ChatDrawerP
   const { t } = useTranslation()
   const [text, setText] = useState('')
 
+  const field = useRef<HTMLInputElement>(null)
+
+  useEffect(() => {
+    if (!open) return
+    const opener = document.activeElement
+    field.current?.focus({ preventScroll: true })
+    return () => {
+      if (opener instanceof HTMLElement && opener.isConnected) opener.focus({ preventScroll: true })
+    }
+  }, [open])
+
   if (!open) return null
   return (
     <div
       role="dialog"
+      onKeyDown={(event) => {
+        if (event.key === 'Escape') {
+          event.preventDefault()
+          onClose()
+        }
+      }}
       aria-label={t('room.chatTitle')}
-      className="fixed inset-x-0 bottom-0 z-50 mx-auto flex max-h-[62dvh] w-full max-w-lg flex-col gap-3 rounded-t-3xl uno-surface p-4 shadow-2xl"
+      className="fixed inset-x-0 bottom-0 z-50 mx-auto flex max-h-[85dvh] w-full max-w-lg overflow-y-auto flex-col gap-3 rounded-t-3xl uno-surface p-4 shadow-2xl"
       style={{ paddingBottom: 'max(1rem, env(safe-area-inset-bottom))' }}
     >
       <div className="flex items-center justify-between">
@@ -35,18 +51,7 @@ export function ChatDrawer({ open, chat, onClose, onSend, onEmote }: ChatDrawerP
           {t('game.chatClose')}
         </button>
       </div>
-      <div className="flex gap-1.5" aria-label="emote">
-        {CHAT_EMOTES.map((e) => (
-          <button
-            key={e}
-            type="button"
-            onClick={() => onEmote(e)}
-            className="min-h-11 flex-1 rounded-xl bg-white/10 px-1 text-xs font-semibold"
-          >
-            {e}
-          </button>
-        ))}
-      </div>
+      <EmoteButtons onEmote={onEmote} />
       <ul className="flex min-h-24 flex-1 flex-col gap-1 overflow-y-auto text-sm">
         {chat.map((line, idx) => (
           <li key={`${line.at}-${idx}`}>
@@ -65,11 +70,13 @@ export function ChatDrawer({ open, chat, onClose, onSend, onEmote }: ChatDrawerP
         }}
       >
         <input
+          ref={field}
           value={text}
+          aria-label={t('room.chatPlaceholder')}
           onChange={(e) => setText(e.target.value)}
           placeholder={t('room.chatPlaceholder')}
           maxLength={200}
-          className="min-h-11 flex-1 rounded-xl border border-white/15 bg-black/40 px-3 text-sm"
+          className="uno-field min-w-0 flex-1"
         />
         <button
           type="submit"
@@ -101,6 +108,7 @@ function EmoteBubbleInner({
   emote: { seat: number; emote: string; seq: number }
   playerNames: string[]
 }) {
+  const { t } = useTranslation()
   const [visible, setVisible] = useState(true)
 
   useEffect(() => {
@@ -115,7 +123,7 @@ function EmoteBubbleInner({
       role="status"
       className="pointer-events-none fixed left-1/2 top-16 z-50 -translate-x-1/2 rounded-full bg-black/75 px-4 py-2 text-sm font-bold text-white shadow-lg"
     >
-      {name}: {emote.emote}
+      {name}: {t(`room.${emote.emote}` as TranslationKey) ?? emote.emote}
     </div>
   )
 }

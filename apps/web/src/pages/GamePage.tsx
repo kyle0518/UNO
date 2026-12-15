@@ -1,3 +1,4 @@
+import { ModalLayer } from '@/components/layout/ModalLayer'
 import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { apiClient } from '@/api/client'
@@ -36,9 +37,8 @@ function LeaveConfirmDialog({
   if (!open) return null
 
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
+    <ModalLayer
+      onEscape={onCancel}
       aria-labelledby="leave-confirm-title"
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4"
     >
@@ -63,7 +63,7 @@ function LeaveConfirmDialog({
           </button>
         </div>
       </div>
-    </div>
+    </ModalLayer>
   )
 }
 
@@ -263,6 +263,7 @@ export function GamePage() {
         onSendAction={sendAction}
         onNextRound={nextRound}
         onOpenSettings={() => setSettingsOpen(true)}
+        onOpenChat={remoteCode ? () => setChatOpen(true) : undefined}
         onLeaveRequest={() => {
           if (shownView.phase === 'game_over') {
             void navigate(remoteCode ? `/r/${remoteCode}` : '/results')
@@ -280,25 +281,9 @@ export function GamePage() {
           {t('game.reconnecting')}
         </div>
       )}
-      {remoteCode && shownView.me === null && (
-        <div
-          role="status"
-          className="fixed left-1/2 top-14 z-40 -translate-x-1/2 rounded-full bg-black/70 px-4 py-1.5 text-xs font-bold text-white"
-        >
-          {t('game.spectating')}
-        </div>
-      )}
       {remoteCode && <EmoteBubble emotes={emotes} playerNames={remoteNames} />}
       {remoteCode && (
         <>
-          <button
-            type="button"
-            onClick={() => setChatOpen(true)}
-            className="fixed bottom-24 right-3 z-40 min-h-11 rounded-full bg-btn-blue px-4 text-sm font-bold text-white shadow-lg"
-            style={{ bottom: 'max(6rem, env(safe-area-inset-bottom))' }}
-          >
-            {t('game.chatOpen')}
-          </button>
           <ChatDrawer
             open={chatOpen}
             chat={chat}

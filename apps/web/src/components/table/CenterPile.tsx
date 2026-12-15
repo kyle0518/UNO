@@ -40,7 +40,6 @@ export function CenterPile({
 }: CenterPileProps) {
   const { t } = useTranslation()
   const animSpeed = useSettings((s) => s.animSpeed)
-  const colorBlind = useSettings((s) => s.colorBlind)
   const useAnim = animSpeed !== 'off'
   const flipSec = 0.7 * animDurationMultiplier(animSpeed)
 
@@ -65,9 +64,10 @@ export function CenterPile({
             type="button"
             data-testid="draw-pile"
             disabled={!canDraw}
+            aria-keyshortcuts="D"
             onClick={onDraw}
             className={[
-              'relative rounded-[14%] p-0.5 transition focus-visible:outline-none',
+              'relative rounded-[14%] p-0.5 transition',
               canDraw
                 ? 'uno-draw-deck cursor-pointer hover:-translate-y-1 active:scale-95'
                 : 'uno-draw-deck cursor-default opacity-85',
@@ -85,8 +85,8 @@ export function CenterPile({
               />
             </span>
           </button>
-          <span className="uno-pile-label max-w-36 truncate rounded-full px-3 py-1 text-center text-xs font-semibold text-text-muted">
-            {t('game.drawPile', { count: drawPileSize })}
+          <span className="uno-pile-label" data-draw={canDraw} aria-hidden="true">
+            {t(canDraw ? 'game.drawAction' : 'game.drawRemaining', { count: drawPileSize })}
           </span>
         </div>
 
@@ -124,14 +124,9 @@ export function CenterPile({
 
           {effectiveColor && (
             <div className="uno-pile-label relative z-10 flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold text-white">
-              <span
-                className="inline-block h-3 w-3 rounded-full ring-1 ring-white/50"
-                style={{ backgroundColor: glowColor }}
-                aria-hidden="true"
-              />
-              {colorBlind && (
-                <span aria-hidden="true">{COLOR_BLIND_SYMBOL[effectiveColor]}</span>
-              )}
+              <span aria-hidden="true" className="uno-color-symbol" style={{ color: glowColor }}>
+                {COLOR_BLIND_SYMBOL[effectiveColor]}
+              </span>
               <span>{t(`color.${effectiveColor}` as TranslationKey)}</span>
             </div>
           )}

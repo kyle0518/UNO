@@ -1,4 +1,4 @@
-import { useMemo } from 'react'
+import { useMemo, useRef } from 'react'
 import { AnimatePresence, MotionConfig, motion } from 'motion/react'
 import { ChallengeDialog } from '@/components/dialogs/ChallengeDialog'
 import { ColorPicker } from '@/components/dialogs/ColorPicker'
@@ -15,7 +15,7 @@ import { useTranslation } from '@/i18n'
 import { CenterPile } from './CenterPile'
 import { DirectionRing } from './DirectionRing'
 import { getNextActiveSeat } from './direction'
-import { Hand } from './Hand'
+import { Hand, type HandControls } from './Hand'
 import { OpponentAvatar } from './OpponentAvatar'
 import { OpponentStrip } from './OpponentStrip'
 import { StatusBar } from './StatusBar'
@@ -43,6 +43,7 @@ export interface GameTableProps {
   onNextRound: () => void
   onLeaveRequest: () => void
   onOpenSettings?: () => void
+  onOpenChat?: () => void
 }
 
 export function GameTable({
@@ -66,16 +67,19 @@ export function GameTable({
   onNextRound,
   onLeaveRequest,
   onOpenSettings,
+  onOpenChat,
 }: GameTableProps) {
   const { t } = useTranslation()
+  const hand = useRef<HandControls>(null)
   const isLandscapeDesktop = useMediaQuery(
     '(min-width: 768px) and (orientation: landscape)',
   )
   const isShortViewport = useMediaQuery('(max-height: 520px)')
-  // Short landscape phones must never get the 165px desktop cards.
-  const tableCardSize = isShortViewport ? 'sm' : isLandscapeDesktop ? 'lg' : 'md'
+  const roomForLargeCards = useMediaQuery('(min-height: 780px)')
+  const smallCards = useMediaQuery('(max-height: 600px)')
+  const tableCardSize = smallCards ? 'sm' : isLandscapeDesktop && roomForLargeCards ? 'lg' : 'md'
 
-  const mySeat = view.me ?? 0
+  const mySeat = view.me ?? -1
   const n = view.players.length
   const mePlayer = view.players.find((p) => p.seat === view.me) ?? null
   const meEliminated = mePlayer?.eliminated ?? false
@@ -84,7 +88,8 @@ export function GameTable({
 
   const opponents = useMemo(() => {
     const items = []
-    for (let offset = 1; offset < n; offset += 1) {
+    // Spectators have no seat of their own: show the whole table, including 0.
+    for (let offset = 1; offset < n + (mySeat === -1 ? 1 : 0); offset += 1) {
       const seat = (mySeat + offset) % n
       const player = view.players.find((p) => p.seat === seat)
       if (!player) continue
@@ -120,6 +125,16 @@ export function GameTable({
   )
 
   const isMyDecision = view.me !== null && view.decision_player === view.me
+  const cardActions = useMemo(() => {
+    const byId = new Map<number, Action>()
+    for (const action of view.legal) {
+      if (action.type === 'play' || (action.type === 'jump_in' && !byId.has(action.card))) {
+        byId.set(action.card, action)
+      }
+    }
+    return byId
+  }, [view.legal])
+
   const canDraw = view.legal.some((a) => a.type === 'draw')
   const canCallUno =
     canCallUnoOverride ?? view.legal.some((a) => a.type === 'call_uno')
@@ -170,6 +185,7 @@ export function GameTable({
           gameTimer={gameTimer}
           onLeaveRequest={onLeaveRequest}
           onOpenSettings={onOpenSettings}
+          onOpenChat={onOpenChat}
         />
 
 
@@ -192,7 +208,7 @@ export function GameTable({
               <div className="uno-seats-rail">
                 <OpponentStrip
                   opponents={opponents}
-                  currentSeat={view.current}
+                  currentSeat={view.decision_player ?? view.current}
                   nextSeat={nextSeat}
                   skippedSeat={skippedSeat}
                   catchableSeats={catchableSeats}
@@ -207,19 +223,19 @@ export function GameTable({
                 {opponents.map(({ player, name }, idx) => {
                   const fraction = (idx + 1) / (opponents.length + 1)
                   // Occupied seats follow a curved arc around the far half of the table.
-                  const leftPct = 7 + fraction * 86
-                  const topPct = 13 + Math.abs(fraction - 0.5) * 34
+                  const leftPct = 50 + (fraction - 0.5) * (opponents.length <= 3 ? 112 : 100)
+                  const arc = Math.abs(fraction - 0.5)
                   return (
                     <div
                       className="uno-table-seat"
                       key={player.seat}
-                      style={{ left: `${leftPct}%`, top: `${topPct}%` }}
+                      style={{ left: `${leftPct}%`, top: `calc(15% + ${arc} * var(--seat-arc))` }}
                     >
                       <OpponentAvatar
                         player={player}
                         name={name}
                         compact={opponents.length > 3 || isShortViewport}
-                        isCurrent={view.current === player.seat}
+                        isCurrent={(view.decision_player ?? view.current) === player.seat}
                         isNext={nextSeat === player.seat}
                         isSkipped={skippedSeat === player.seat}
                         canCatch={catchableSeats.has(player.seat)}
@@ -286,23 +302,37 @@ export function GameTable({
           <StatusBar
             isMyTurn={isMyDecision}
             activePlayerName={activeName}
-            playerName={playerNames[mySeat] ?? t('game.playerYou')}
-            handCount={view.my_hand.length}
+            playerName={view.me === null ? t('game.spectating') : playerNames[mySeat]}
+            handCount={view.me === null ? undefined : view.my_hand.length}
             phase={view.phase}
             lastError={lastError}
-            showSwipeHint={selectedCardId !== null}
+            selected={selectedCardId !== null && cardActions.has(selectedCardId)}
+            legalCount={cardActions.size}
+            canDraw={canDraw}
             meEliminated={meEliminated}
             myTeam={myTeam}
             dealingRound={dealingRound}
-            compact={isShortViewport}
-          />
+            onCycle={(delta) => hand.current?.cycle(delta)}
+          >
+            {view.me !== null && (
+              <UnoButton
+                enabled={canCallUno}
+                urgent={canCallUno && view.my_hand.length <= 2}
+                layout={isShortViewport ? 'short' : isLandscapeDesktop ? 'desktop' : 'portrait'}
+                onClick={() => onSendAction({ type: 'call_uno' })}
+              />
+            )}
+          </StatusBar>
 
-          <div className="uno-hand-dock relative flex items-center gap-2 px-2 sm:gap-4 sm:px-5">
-            <div className="min-w-0 flex-1">
+          {view.me !== null && (
+            <div className="uno-hand-dock">
               <Hand
+                ref={hand}
                 cards={view.my_hand}
                 side={view.side}
-                legal={view.legal}
+                cardActions={cardActions}
+                canCallUno={canCallUno}
+                canDraw={canDraw}
                 selectedCardId={selectedCardId}
                 compact={!isLandscapeDesktop || isShortViewport}
                 cardSize={tableCardSize}
@@ -312,13 +342,7 @@ export function GameTable({
                 onCallUno={() => onSendAction({ type: 'call_uno' })}
               />
             </div>
-            <UnoButton
-              enabled={canCallUno}
-              urgent={canCallUno && view.my_hand.length <= 2}
-              layout={isLandscapeDesktop ? 'desktop' : isShortViewport ? 'short' : 'portrait'}
-              onClick={() => onSendAction({ type: 'call_uno' })}
-            />
-          </div>
+          )}
         </section>
 
         <ConfettiCanvas triggerSeq={confettiSeq} />

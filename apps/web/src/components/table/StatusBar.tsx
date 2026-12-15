@@ -1,4 +1,7 @@
+import type { ReactNode } from 'react'
+import { GameIcon } from '@/components/layout/GameIcon'
 import type { Phase } from '@/generated/Phase'
+import { useMediaQuery } from '@/hooks/useMediaQuery'
 import { useTranslation } from '@/i18n'
 import { useSettings } from '@/settings/useSettings'
 
@@ -9,11 +12,14 @@ export interface StatusBarProps {
   handCount?: number
   phase: Phase
   lastError: string | null
-  showSwipeHint: boolean
-  meEliminated?: boolean
-  myTeam?: number | null
-  dealingRound?: number | null
-  compact?: boolean
+  selected: boolean
+  legalCount: number
+  canDraw: boolean
+  meEliminated: boolean
+  myTeam: number | null
+  dealingRound: number | null
+  onCycle: (delta: -1 | 1) => void
+  children: ReactNode
 }
 
 export function StatusBar({
@@ -23,106 +29,117 @@ export function StatusBar({
   handCount,
   phase,
   lastError,
-  showSwipeHint,
-  meEliminated = false,
-  myTeam = null,
-  dealingRound = null,
-  compact = false,
+  selected,
+  legalCount,
+  canDraw,
+  meEliminated,
+  myTeam,
+  dealingRound,
+  onCycle,
+  children,
 }: StatusBarProps) {
   const { t } = useTranslation()
   const handSort = useSettings((s) => s.handSort)
   const setHandSort = useSettings((s) => s.setHandSort)
+  const coarse = useMediaQuery('(pointer: coarse)')
+  const sort = t('game.sortToggle', {
+    mode: handSort === 'color' ? t('settings.sortColor') : t('settings.sortNumber'),
+  })
+  const canCycle = phase === 'play' && legalCount > 0 && !meEliminated && dealingRound === null
+  const myTurn = isMyTurn && !meEliminated
+  let status = myTurn ? t('game.myTurn') : t('game.playerTurn', { name: activePlayerName })
+  let detail = ''
 
-  let statusText = meEliminated
-    ? `${t('game.youEliminated')} · ${t('game.waitingTurn', { name: activePlayerName })}`
-    : t('game.waitingTurn', { name: activePlayerName })
-  if (dealingRound !== null) {
-    statusText = t('game.dealingRound', { round: dealingRound })
+  if (lastError) {
+    status = lastError
+  } else if (dealingRound !== null) {
+    status = t('game.dealingRound', { round: dealingRound })
   } else if (phase === 'round_over') {
-    statusText = t('game.phaseRoundOver')
+    status = t('game.phaseRoundOver')
   } else if (phase === 'game_over') {
-    statusText = t('game.phaseGameOver')
-  } else if (isMyTurn) {
+    status = t('game.phaseGameOver')
+  } else if (meEliminated) {
+    detail = t('game.eliminated')
+  } else if (canCycle) {
+    detail = selected
+      ? t(coarse ? 'game.swipeShort' : 'game.selectWithKeys')
+      : t(myTurn ? 'game.legalCount' : 'game.jumpCount', { count: legalCount })
+  } else if (myTurn) {
     switch (phase) {
       case 'choose_color':
-        statusText = t('game.phaseChooseColor')
+        status = t('game.phaseChooseColor')
         break
       case 'choose_target':
-        statusText = t('game.phaseChooseTarget')
+        status = t('game.phaseChooseTarget')
         break
       case 'challenge':
-        statusText = t('game.phaseChallenge')
+        status = t('game.phaseChallenge')
         break
       case 'drawn_card_decision':
-        statusText = t('game.phaseDrawnDecision')
+        status = t('game.phaseDrawnDecision')
         break
       case 'play':
-        statusText = showSwipeHint ? t('game.swipeHint') : t('game.yourTurn')
+        if (canDraw) detail = t('game.noCards')
         break
     }
   }
 
-  const displayName = playerName || t('game.playerYou')
-
   return (
-    <div
-      className={[
-        'uno-player-status flex min-h-14 shrink-0 items-center gap-2 px-3 sm:gap-4 sm:px-6',
-        compact ? 'py-1' : 'py-2',
-      ].join(' ')}
-    >
-      <div className="uno-player-identity flex shrink-0 items-center gap-2.5">
-        <span
-          className="uno-player-monogram inline-flex h-9 w-9 items-center justify-center rounded-full text-sm font-bold"
-          aria-hidden="true"
+    <div className="uno-player-status">
+      {handCount === undefined ? (
+        <strong>{playerName}</strong>
+      ) : (
+        <button
+          className="uno-sort-control"
+          type="button"
+          title={sort}
+          onClick={() => setHandSort(handSort === 'color' ? 'number' : 'color')}
         >
-          {displayName.slice(0, 1).toUpperCase()}
-        </span>
-        <div className="uno-player-details flex min-w-0 flex-col leading-tight">
-          <span className="max-w-24 truncate text-xs font-bold text-text-primary sm:text-sm">
-            {displayName}
-          </span>
-          {handCount !== undefined && (
-            <span className="mt-0.5 text-[11px] text-text-muted tabular-nums">
+          <span className="sr-only">{sort}</span>
+          <GameIcon name="sort" size={17} />
+          <span>
+            <strong>
+              <span className="uno-player-name">{playerName || t('game.playerYou')} · </span>
               {t('game.cardsCount', { count: handCount })}
-            </span>
-          )}
-        </div>
-      </div>
-
-      <div className="flex min-w-0 flex-1 items-center justify-center gap-2">
+            </strong>
+            {myTeam !== null
+              ? t('game.myTeamBadge', { team: myTeam + 1 })
+              : t(handSort === 'color' ? 'game.sortedByColor' : 'game.sortedByNumber')}
+          </span>
+        </button>
+      )}
+      <div className="uno-turn-tools">
+        {canCycle && (
+          <button
+            type="button"
+            aria-keyshortcuts="ArrowLeft"
+            aria-label={t('game.previousPlayable')}
+            title={t('game.previousPlayable')}
+            onClick={() => onCycle(-1)}
+          ><GameIcon name="prev" /></button>
+        )}
         <p
           role="status"
           aria-live="polite"
-          data-active={isMyTurn && !lastError}
-          title={lastError ?? statusText}
-          className={[
-            'uno-status-pill min-w-0 truncate rounded-full px-3 py-1.5 text-center text-xs font-semibold sm:text-sm',
-            lastError
-              ? 'border-uno-red bg-uno-red/20 text-text-primary'
-              : 'text-text-primary',
-          ].join(' ')}
+          aria-atomic="true"
+          data-active={(myTurn || canCycle) && !lastError}
+          data-error={Boolean(lastError)}
+          className="uno-status-pill"
         >
-          {lastError ?? statusText}
+          <strong title={status}>{status}</strong>
+          {detail && <span>{detail}</span>}
         </p>
-        {myTeam !== null && (
-          <span className="shrink-0 rounded-full border border-white/15 bg-white/10 px-2 py-0.5 text-[11px] font-bold text-text-primary">
-            {t('game.myTeamBadge', { team: myTeam + 1 })}
-          </span>
+        {canCycle && (
+          <button
+            type="button"
+            aria-keyshortcuts="ArrowRight"
+            aria-label={t('game.nextPlayable')}
+            title={t('game.nextPlayable')}
+            onClick={() => onCycle(1)}
+          ><GameIcon name="next" /></button>
         )}
       </div>
-
-      <button
-        type="button"
-        onClick={() => setHandSort(handSort === 'color' ? 'number' : 'color')}
-        className="uno-sort-control flex min-h-11 shrink-0 items-center rounded-xl border border-white/10 bg-white/5 px-2.5 text-[11px] font-semibold text-text-primary transition hover:bg-white/10 sm:hidden"
-      >
-        {t('game.sortToggle', {
-          mode: handSort === 'color'
-            ? t('settings.sortColor')
-            : t('settings.sortNumber'),
-        })}
-      </button>
+      {children}
     </div>
   )
 }

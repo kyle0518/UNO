@@ -3,6 +3,7 @@ import { Link } from 'react-router'
 import { apiClient } from '@/api/client'
 import { useAuth } from '@/auth/useAuth'
 import { AppShell } from '@/components/layout/AppShell'
+import { GameIcon } from '@/components/layout/GameIcon'
 import type { RoomInfo } from '@/generated/RoomInfo'
 import { useTranslation, type TranslationKey } from '@/i18n'
 import { gameSocket } from '@/net/socket'
@@ -38,15 +39,24 @@ export function LanPage() {
   return (
     <AppShell title={t('lan.title')}>
       <div className="mx-auto flex w-full max-w-2xl flex-col gap-5">
-        <nav className="grid grid-cols-2 gap-3" aria-label={t('lan.title')}>
-          <Link className={'uno-primary-action ' + action} to="/create">{t('home.createRoom')}</Link>
-          <Link className={quiet} to="/join">{t('home.joinRoom')}</Link>
+        <p className="text-sm text-text-muted">{t('lan.hint')}</p>
+        <nav className="uno-lan-actions" aria-label={t('lan.title')}>
+          <Link className="uno-primary-action" to="/create">
+            <GameIcon name="plus" size={26} />
+            <strong>{t('home.createRoom')}</strong>
+            <small>{t('lan.hostHint')}</small>
+          </Link>
+          <Link className="uno-quiet-action" to="/join">
+            <GameIcon name="code" size={26} />
+            <strong>{t('home.joinRoom')}</strong>
+            <small>{t('lan.codeHint')}</small>
+          </Link>
         </nav>
         <section className="uno-page-panel flex flex-col gap-4 p-5">
           <div className="flex items-center justify-between gap-2">
-            <h2 className="font-display text-lg font-bold">{t('room.public')}</h2>
+            <h2 className="font-display text-lg font-bold">{t('lan.roomList')}</h2>
             <button
-              className={quiet}
+              className={quiet + ' gap-1.5'}
               type="button"
               disabled={rooms === 'loading'}
               onClick={() => {
@@ -54,6 +64,7 @@ export function LanPage() {
                 setRevision((n) => n + 1)
               }}
             >
+              <GameIcon name="refresh" size={17} />
               {t('lan.refresh')}
             </button>
           </div>
@@ -81,7 +92,7 @@ export function LanPage() {
             </ul>
           ))}
         </section>
-        <nav className="flex flex-wrap items-center gap-3">
+        <nav aria-label={t('lan.account')} className="flex flex-wrap items-center gap-3">
           <Link className={quiet} to="/leaderboard">{t('home.leaderboard')}</Link>
           <Link className={quiet} to="/daily">{t('home.daily')}</Link>
           {user && <Link className={quiet} to="/stats">{t('home.stats')}</Link>}

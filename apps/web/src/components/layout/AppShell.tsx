@@ -1,6 +1,8 @@
 import type { ReactNode } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router'
 import { useTranslation } from '@/i18n'
+import { DeckMark } from './DeckArt'
+import { GameIcon } from './GameIcon'
 
 export interface AppShellProps {
   title: string
@@ -21,7 +23,7 @@ export function AppShell({
   const shouldShowBack = showBack ?? location.pathname !== '/'
 
   const handleBack = () => {
-    if (window.history.length > 1) {
+    if (window.history.state?.idx > 0) {
       void navigate(-1)
     } else {
       void navigate('/')
@@ -29,7 +31,7 @@ export function AppShell({
   }
 
   return (
-    <div className="flex min-h-dvh flex-col uno-table-bg text-text-primary">
+    <div className="uno-shell flex min-h-dvh flex-col uno-table-bg text-text-primary" data-home={!shouldShowBack}>
       <header
         className="uno-app-header sticky top-0 z-20 flex min-h-14 items-center justify-between gap-2 px-3"
         style={{
@@ -38,28 +40,18 @@ export function AppShell({
           paddingRight: 'max(0.75rem, env(safe-area-inset-right))',
         }}
       >
-        <div className="flex min-w-11 items-center">
-          {shouldShowBack ? (
+        {shouldShowBack ? (
+          <div className="flex min-w-11 items-center">
             <button
               type="button"
               onClick={handleBack}
               aria-label={t('common.back')}
               className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-xl px-2 text-sm font-medium transition hover:bg-surface-strong active:scale-95"
             >
-              <span aria-hidden="true" className="text-lg">
-                ←
-              </span>
+              <GameIcon name="back" />
             </button>
-          ) : (
-            <Link
-              to="/"
-              aria-label={`UNO - ${t('common.home')}`}
-              className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-xl font-display text-lg font-bold tracking-wider text-accent"
-            >
-              UNO
-            </Link>
-          )}
-        </div>
+          </div>
+        ) : <DeckMark />}
 
         <h1 className="truncate text-center text-sm font-bold tracking-[0.035em] sm:text-base">
           {title}
@@ -72,7 +64,7 @@ export function AppShell({
               aria-label={t('home.settings')}
               className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-xl px-2 text-sm font-medium transition hover:bg-surface-strong active:scale-95"
             >
-              ⚙
+              <GameIcon name="settings" />
             </Link>
           )}
         </div>

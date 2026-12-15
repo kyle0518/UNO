@@ -41,13 +41,13 @@ export default defineConfig({
       manifest: {
         name: 'UNO',
         short_name: 'UNO',
-        description: 'Offline & LAN Multiplayer UNO + RL Studio',
+        description: base === '/' ? 'UNO with solo and local network play' : 'Offline solo UNO against AI',
         start_url: base,
         scope: base,
         display: 'standalone',
         orientation: 'any',
-        theme_color: '#0B3D26',
-        background_color: '#0B3D26',
+        theme_color: '#091f23',
+        background_color: '#091f23',
         icons: [
           {
             src: `${base}icons/icon-192.png`,

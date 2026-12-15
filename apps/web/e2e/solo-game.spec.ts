@@ -4,7 +4,7 @@ import AxeBuilder from '@axe-core/playwright'
 import { devices, expect, test, type Page } from '@playwright/test'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
-const SCREENSHOTS_DIR = path.resolve(__dirname, '../../../docs/screenshots')
+const SCREENSHOTS_DIR = process.env.UNO_SCREENSHOTS_DIR ?? path.resolve(__dirname, '../../../docs/screenshots')
 
 async function startClassicSoloGame(
   page: Page,
@@ -117,10 +117,7 @@ test.describe('Solo UNO game layouts & full match E2E', () => {
     await startClassicSoloGame(page, false, 200)
 
     // First-visit tutorial appears on /game; dismiss it
-    const tutorialSkip = page.getByRole('button', { name: '跳過教學' })
-    if (await tutorialSkip.isVisible().catch(() => false)) {
-      await tutorialSkip.click()
-    }
+    await page.getByRole('button', { name: '跳過教學' }).click()
 
     const deadline = Date.now() + 340_000
     while (!page.url().includes('/results') && Date.now() < deadline) {
@@ -157,8 +154,10 @@ test.describe('Solo UNO game layouts & full match E2E', () => {
         continue
       }
 
-      const unoBtn = page.getByTestId('uno-button')
-      if (await unoBtn.isEnabled().catch(() => false)) {
+      // The route can change to /results between two checks. isEnabled()
+      // would then wait until the test deadline for a button that is gone.
+      const unoBtn = page.locator('[data-testid="uno-button"]:enabled')
+      if (await unoBtn.isVisible()) {
         await unoBtn.click({ timeout: 1_000 }).catch(() => undefined)
       }
 
@@ -171,8 +170,8 @@ test.describe('Solo UNO game layouts & full match E2E', () => {
           .click({ position: { x: 8, y: 24 }, timeout: 1_000 })
           .catch(() => undefined)
       } else {
-        const drawPile = page.getByTestId('draw-pile')
-        if (await drawPile.isEnabled().catch(() => false)) {
+        const drawPile = page.locator('[data-testid="draw-pile"]:enabled')
+        if (await drawPile.isVisible()) {
           await drawPile.click({ timeout: 1_000 }).catch(() => undefined)
         }
       }
