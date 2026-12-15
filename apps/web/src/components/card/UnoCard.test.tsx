@@ -86,6 +86,21 @@ describe('UnoCard', () => {
     expect(onClick).not.toHaveBeenCalled()
   })
 
+  it('keeps the classic back and only reveals a corner on reversible cards', () => {
+    const { container, rerender } = render(<UnoCard face={null} size="md" />)
+    const classic = container.querySelector('[data-card-back="classic"]')
+    expect(classic).toHaveTextContent(/^UNO$/)
+    expect(classic?.querySelector('ellipse')).toHaveAttribute('fill', 'var(--uno-red)')
+    expect(classic?.querySelector('[fill="var(--uno-black)"]')).toBeInTheDocument()
+    expect(classic?.querySelector('clipPath')).toBeNull()
+
+    const back: CardFace = { color: 'pink', face: { k: 'draw_five' } }
+    rerender(<UnoCard face={null} back={back} size="md" />)
+    expect(screen.getByRole('img', { name: 'UNO 牌背（粉色 +5）' })).toBeVisible()
+    expect(screen.getByText('+5')).toHaveAttribute('clip-path')
+    expect(screen.getByText('UNO')).toBeInTheDocument()
+  })
+
   it('renders distinct card back themes from settings', () => {
     useSettings.getState().setCardBack('neon')
     const { container, rerender } = render(<UnoCard face={null} size="md" />)

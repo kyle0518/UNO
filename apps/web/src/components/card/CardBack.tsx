@@ -1,5 +1,4 @@
 import { useId } from 'react'
-import { DeckMark } from '@/components/layout/DeckArt'
 import type { CardFace } from '@/generated/CardFace'
 import { useSettings } from '@/settings/useSettings'
 import { COLOR_CSS_VAR, cornerLabel } from './cardMeta'
@@ -103,12 +102,38 @@ export function CardBack({ back }: CardBackProps) {
         </>
       ) : (
         <>
-          <rect x="8" y="8" width="104" height="164" rx="8" fill="#103137" />
-          <rect x="15" y="15" width="90" height="150" rx="5" fill="none" stroke="#709990" />
-          <g transform="translate(26 56) scale(2.06)">
-            <DeckMark />
-          </g>
-          <path d="m51 36 9-9 9 9-9 9Zm0 108 9-9 9 9-9 9Z" fill="#709990" />
+          <rect
+            x="8"
+            y="8"
+            width="104"
+            height="164"
+            rx="8"
+            fill="var(--uno-black)"
+          />
+          <ellipse
+            cx="60"
+            cy="90"
+            rx="42"
+            ry="64"
+            transform="rotate(-30 60 90)"
+            fill="var(--uno-red)"
+          />
+          <text
+            x="60"
+            y="101"
+            textAnchor="middle"
+            transform="rotate(-22 60 90)"
+            fill="#ffffff"
+            stroke="#212121"
+            strokeWidth="3"
+            paintOrder="stroke"
+            fontFamily="var(--font-display)"
+            fontSize="34"
+            fontWeight="700"
+            letterSpacing="1"
+          >
+            UNO
+          </text>
         </>
       )}
       {back && (
