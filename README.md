@@ -1,5 +1,7 @@
 # UNO Web
 
+**[Live Demo →](https://kyle0518.github.io/UNO/)** · 單機版，選「快速 vs AI」即可開始。
+
 網頁版 UNO：支援多種遊戲模式與自訂房規、區網多人連線（手機掃 QR Code 即開即玩）、戰績/排行榜/每日挑戰與重播檢視。AI 以搜尋演算為主：簡單（隨機）、普通（啟發式）、困難（記牌 + ISMCTS 蒙地卡羅搜尋）。
 
 ![遊戲桌（桌機）](docs/screenshots/game-desktop-1280x800.png)
